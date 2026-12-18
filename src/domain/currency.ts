@@ -1,3 +1,4 @@
+import { isValidRate } from "@/domain/validation";
 export interface CryptoEntry {
   id: string;
   name: string;
@@ -35,10 +36,6 @@ export function parseLocalNumber(value: string): number {
 
   const parsed = Number.parseFloat(parsable);
   return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function isValidRate(value: number | undefined): value is number {
-  return value !== undefined && Number.isFinite(value) && value > 0;
 }
 
 /** Converts through USD; null means the needed valid rates are unavailable. */

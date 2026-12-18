@@ -4,6 +4,8 @@ import {
   FIAT_RATES_URL,
   fetchCryptoSnapshot,
   fetchFiatSnapshot,
+  RATE_FETCH_TIMEOUT_MS,
+  removeLegacyRateData,
   loadCryptoSnapshot,
   loadFiatSnapshot,
   migrateWorkboxSnapshots,
@@ -127,7 +129,7 @@ describe("rate downloads", () => {
 
     const result = await fetchFiatSnapshot();
 
-    expect(fetchMock).toHaveBeenCalledWith(FIAT_RATES_URL, { cache: "no-store" });
+    expect(fetchMock).toHaveBeenCalledWith(FIAT_RATES_URL, expect.objectContaining({ cache: "no-store" }));
     expect(result).toEqual({
       version: 1,
       base: "USD",
@@ -151,7 +153,7 @@ describe("rate downloads", () => {
 
     const result = await fetchCryptoSnapshot();
 
-    expect(fetchMock).toHaveBeenCalledWith(CRYPTO_RATES_URL, { cache: "no-store" });
+    expect(fetchMock).toHaveBeenCalledWith(CRYPTO_RATES_URL, expect.objectContaining({ cache: "no-store" }));
     expect(result.coins).toEqual({
       BTC: {
         id: "first",
@@ -422,13 +424,11 @@ describe("crypto pagination", () => {
       "100/9",
       "100/10",
     ]);
-    expect(fetchMock).toHaveBeenNthCalledWith(1, CRYPTO_RATES_URL, {
-      cache: "no-store",
-    });
+    expect(fetchMock).toHaveBeenNthCalledWith(1, CRYPTO_RATES_URL, expect.objectContaining({ cache: "no-store" }));
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
       expect.stringContaining("per_page=100&page=2"),
-      { cache: "no-store" },
+      expect.objectContaining({ cache: "no-store" }),
     );
   });
 
@@ -485,5 +485,88 @@ describe("crypto pagination", () => {
 
     expect(Object.keys(snapshot.coins)).toHaveLength(100);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("rate repository hardening", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("gives up on a request that hangs", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((_url: string, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+              reject(new DOMException("Aborted", "AbortError"));
+            });
+          }),
+        ),
+      );
+
+      const request = expect(fetchFiatSnapshot()).rejects.toThrow(
+      "Rate request timed out",
+    );
+    await vi.advanceTimersByTimeAsync(RATE_FETCH_TIMEOUT_MS);
+    await request;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not create legacy caches when none exist", async () => {
+    const open = vi.fn();
+    const has = vi.fn(async () => false);
+    vi.stubGlobal("caches", { has, open });
+
+    const legacy = await migrateWorkboxSnapshots();
+
+    expect(legacy).toEqual({ fiat: null, crypto: null });
+    expect(open).not.toHaveBeenCalled();
+    expect(has.mock.calls).toEqual([["exchange-rates-cache"], ["crypto-cache"]]);
+  });
+
+  it("ignores a saved snapshot with a timestamp no Date can hold", () => {
+    saveFiatSnapshot(fiatSnapshot({ USD: 1, EUR: 0.9 }, 1e20));
+
+    expect(loadFiatSnapshot()).toBeNull();
+  });
+
+  it("removes the data written by earlier app versions", async () => {
+    localStorage.setItem("cryptoList", "{}");
+    localStorage.setItem("cryptoListTime", "1234");
+    localStorage.setItem("currentValues", "{}");
+    const remove = vi.fn(async () => true);
+    vi.stubGlobal("caches", { delete: remove });
+
+    await removeLegacyRateData({
+      fiatCache: true,
+      cryptoCache: true,
+      cryptoList: true,
+      currentValues: true,
+    });
+
+    expect(localStorage.getItem("cryptoList")).toBeNull();
+    expect(localStorage.getItem("cryptoListTime")).toBeNull();
+    expect(localStorage.getItem("currentValues")).toBeNull();
+    expect(remove.mock.calls).toEqual([["exchange-rates-cache"], ["crypto-cache"]]);
+  });
+
+  it("keeps going when legacy caches cannot be removed", async () => {
+    localStorage.setItem("cryptoList", "{}");
+    vi.stubGlobal("caches", {
+      delete: async () => {
+        throw new Error("blocked");
+      },
+    });
+
+    await expect(
+      removeLegacyRateData({ cryptoCache: true, cryptoList: true }),
+    ).resolves.toBeUndefined();
+
+    expect(localStorage.getItem("cryptoList")).toBeNull();
   });
 });

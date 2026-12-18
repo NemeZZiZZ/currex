@@ -474,4 +474,45 @@ describe("useCurrencyApp offline rates", () => {
     await waitFor(() => expect(result.current.hasError).toBe(true));
     expect(result.current.currentValues.MNT).toBe(340_000);
   });
+  it("moves legacy data into the new storage and removes the legacy copies", async () => {
+    localStorage.setItem(
+      "selectedCurrencies",
+      JSON.stringify(["USD", "EUR", "BTC"]),
+    );
+    localStorage.setItem("currentValues", JSON.stringify({ USD: 100, EUR: 90 }));
+    localStorage.setItem(
+      "cryptoList",
+      JSON.stringify({
+        BTC: {
+          id: "bitcoin",
+          name: "Bitcoin",
+          image: "https://example.com/btc.png",
+          price: 50_000,
+        },
+      }),
+    );
+    localStorage.setItem("cryptoListTime", "1234");
+    localStorage.setItem(
+      "fiatRates:v1",
+      JSON.stringify(fiatSnapshot({ USD: 1, EUR: 0.9 })),
+    );
+    const remove = vi.fn(async () => true);
+    vi.stubGlobal("caches", { has: async () => false, delete: remove });
+    vi.stubGlobal("fetch", mockFailure());
+
+    const { result } = renderHook(() => useCurrencyApp());
+
+    await waitFor(() => expect(result.current.hasError).toBe(true));
+    expectOfflineValues(result);
+    expect(
+      JSON.parse(localStorage.getItem("conversionInput:v1") ?? "null"),
+    ).toEqual({ version: 1, code: "USD", value: 100 });
+    expect(loadCryptoSnapshot()?.coins.BTC?.price).toBe(50_000);
+    expect(localStorage.getItem("cryptoRates:v1")).not.toBeNull();
+    expect(localStorage.getItem("currentValues")).toBeNull();
+    expect(localStorage.getItem("cryptoList")).toBeNull();
+    expect(localStorage.getItem("cryptoListTime")).toBeNull();
+    expect(remove.mock.calls).toEqual([["exchange-rates-cache"], ["crypto-cache"]]);
+  });
+
 });

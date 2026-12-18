@@ -1,3 +1,4 @@
+import { isRecord } from "@/domain/validation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { convert, parseLocalNumber } from "@/domain/currency";
 import type { CryptoEntry } from "@/domain/currency";
@@ -12,6 +13,8 @@ import {
   loadCryptoSnapshot,
   loadFiatSnapshot,
   migrateWorkboxSnapshots,
+  persistLoadedSnapshots,
+  removeLegacyRateData,
   saveCryptoSnapshot,
   saveFiatSnapshot,
 } from "@/services/rateRepository";
@@ -58,10 +61,6 @@ interface ConversionInput {
 const CONVERSION_INPUT_KEY = "conversionInput:v1";
 const REVALIDATE_AFTER_MS = 60 * 60 * 1000;
 const DEFAULT_CURRENCIES = ["USD", "EUR"];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function initialSelectedCurrencies(): string[] {
   const saved = loadJSON<unknown>("selectedCurrencies", null);
@@ -201,6 +200,21 @@ export default function useCurrencyApp(): CurrencyAppState {
       } catch {
         // Legacy cache migration is optional and must never block startup.
       } finally {
+        // Whatever was read from the old storage now lives under the keys this
+        // app owns, so the old copies can go.
+        persistLoadedSnapshots(fiatRef.current, cryptoRef.current);
+        if (loadJSON<unknown>(CONVERSION_INPUT_KEY, null) === null) {
+          saveJSON(
+            CONVERSION_INPUT_KEY,
+            initialConversionInput(initialSelectedCurrencies()),
+          );
+        }
+        await removeLegacyRateData({
+          fiatCache: true,
+          cryptoCache: true,
+          cryptoList: true,
+          currentValues: true,
+        });
         await requestRefresh(false);
       }
     })();
