@@ -10,7 +10,12 @@ export interface CryptoEntry {
  * Parses a locale-formatted number. When both separators are present, the
  * last one is decimal; repeated copies of one separator are grouping marks.
  */
+/** Parses user input; a typed minus sign is ignored, amounts are never negative. */
 export function parseLocalNumber(value: string): number {
+  return Math.abs(parseSignedLocalNumber(value));
+}
+
+function parseSignedLocalNumber(value: string): number {
   const normalized = value.replace(/[\s\u00A0\u202F]/g, "");
   const lastComma = normalized.lastIndexOf(",");
   const lastDot = normalized.lastIndexOf(".");

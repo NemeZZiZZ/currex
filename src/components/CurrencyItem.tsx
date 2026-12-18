@@ -16,7 +16,8 @@ interface CurrencyItemProps {
 function formatValue(value: number, locale: string): string {
   if (!(value > 0)) return "";
   // Amounts below one cent (typical for crypto) would round to "0" with two
-  // fraction digits; keep their leading digits instead.
+  // fraction digits; keep up to three significant digits instead (the formatter
+  // drops trailing zeros on its own).
   if (value < 0.01) {
     return value.toLocaleString(locale, { maximumSignificantDigits: 3 });
   }

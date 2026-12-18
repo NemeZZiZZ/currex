@@ -135,7 +135,17 @@ export default function useCurrencyApp(): CurrencyAppState {
   );
   const fiatRef = useRef(fiatRates);
   const cryptoRef = useRef(cryptoSnapshot);
-  const pendingRefreshes = useRef(0);
+  const activeFetches = useRef(0);
+  // The spinner follows requests that are actually in flight, so a refresh that
+  // only reuses fresh snapshots does not make it flash.
+  const trackFetch = useCallback(<T>(request: Promise<T>): Promise<T> => {
+    activeFetches.current += 1;
+    setIsRefreshing(true);
+    return request.finally(() => {
+      activeFetches.current -= 1;
+      if (activeFetches.current === 0) setIsRefreshing(false);
+    });
+  }, []);
   const initialized = useRef(false);
   const locale = useLanguage();
 
@@ -155,11 +165,11 @@ export default function useCurrencyApp(): CurrencyAppState {
     async (force: boolean) => {
       const fiatRequest =
         force || !isFresh(fiatRef.current)
-          ? fetchFiatSnapshot().then(commitFiat)
+          ? trackFetch(fetchFiatSnapshot()).then(commitFiat)
           : Promise.resolve();
       const cryptoRequest =
         force || !isFresh(cryptoRef.current)
-          ? fetchCryptoSnapshot().then(commitCrypto)
+          ? trackFetch(fetchCryptoSnapshot()).then(commitCrypto)
           : Promise.resolve();
 
       const results = await Promise.allSettled([fiatRequest, cryptoRequest]);
@@ -177,14 +187,10 @@ export default function useCurrencyApp(): CurrencyAppState {
     );
   }
 
-  const requestRefresh = useCallback((force = false) => {
-    pendingRefreshes.current += 1;
-    setIsRefreshing(true);
-    return refreshQueue.current?.(force).finally(() => {
-      pendingRefreshes.current -= 1;
-      if (pendingRefreshes.current === 0) setIsRefreshing(false);
-    }) ?? Promise.resolve();
-  }, []);
+  const requestRefresh = useCallback(
+    (force = false) => refreshQueue.current?.(force) ?? Promise.resolve(),
+    [],
+  );
 
   useEffect(() => {
     if (initialized.current) return;
@@ -341,14 +347,13 @@ export default function useCurrencyApp(): CurrencyAppState {
   );
 
   const toggleFavorite = useCallback((code: string) => {
-    setFavorites((prev) => {
-      const next = prev.includes(code)
-        ? prev.filter((favorite) => favorite !== code)
-        : [...prev, code];
-      saveJSON("favorites", next);
-      return next;
-    });
-  }, []);
+    // Storage is written outside the state updater: React may run an updater twice.
+    const next = favorites.includes(code)
+      ? favorites.filter((favorite) => favorite !== code)
+      : [...favorites, code];
+    saveJSON("favorites", next);
+    setFavorites(next);
+  }, [favorites]);
 
   const refreshRates = useCallback(async () => {
     await requestRefresh(true);

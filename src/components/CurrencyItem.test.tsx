@@ -1,33 +1,30 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CurrencyItem from "@/components/CurrencyItem";
 import { setLanguage } from "@/i18n/translations";
 
-const locale = navigator.language || "ru-RU";
-const expectedFor = (value: number) =>
-  value.toLocaleString(locale, {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  });
-const expected = expectedFor(100.5);
-
-function renderItem(value = 100.5) {
+function renderItem(value = 100.5, code = "USD") {
   const onInput = vi.fn();
   const user = userEvent.setup();
   const view = render(
     <CurrencyItem
-      code="USD"
+      code={code}
       value={value}
       onInput={onInput}
       onCurrencyClick={vi.fn()}
     />,
   );
-  const input = screen.getByRole("textbox", { name: "USD" });
+  const input = screen.getByRole("textbox", { name: code });
   return { ...view, input, onInput, user };
 }
 
 describe("CurrencyItem display formatting", () => {
+  // Expected strings are written out by hand so the tests do not repeat the
+  // formatting code they are supposed to check.
+  beforeEach(() => setLanguage("en"));
+  afterEach(() => setLanguage("en"));
+
   it("replaces raw editing text with the locale-formatted value on blur", async () => {
     const { input, onInput, user } = renderItem();
 
@@ -40,7 +37,7 @@ describe("CurrencyItem display formatting", () => {
 
     await user.tab();
 
-    expect(input).toHaveValue(expected);
+    expect(input).toHaveValue("100.5");
   });
 
   it("does not overwrite a focused field when the numeric value changes", async () => {
@@ -63,16 +60,19 @@ describe("CurrencyItem display formatting", () => {
   });
 
   it("shows small crypto amounts instead of rounding them to zero", () => {
-    const { input } = renderItem(0.002);
+    expect(renderItem(0.002).input).toHaveValue("0.002");
+  });
 
-    expect(input).toHaveValue("0.002");
-    expect(input).toHaveValue((0.002).toLocaleString(locale, { maximumSignificantDigits: 3 }));
+  it("drops trailing zeros from sub-cent amounts", () => {
+    expect(renderItem(0.00999, "EUR").input).toHaveValue("0.00999");
+    expect(renderItem(0.009999, "GBP").input).toHaveValue("0.01");
+    expect(renderItem(0.0049999, "BTC").input).toHaveValue("0.005");
   });
 
   it("keeps two-decimal precision from one cent upward", () => {
-    const { input } = renderItem(0.0123);
-
-    expect(input).toHaveValue(expectedFor(0.01));
+    expect(renderItem(0.0101, "EUR").input).toHaveValue("0.01");
+    expect(renderItem(0.0123, "BTC").input).toHaveValue("0.01");
+    expect(renderItem(1234.5, "CHF").input).toHaveValue("1,234.5");
   });
 
   it("formats amounts in the in-app language rather than the browser language", async () => {
@@ -81,6 +81,7 @@ describe("CurrencyItem display formatting", () => {
       const { input, user } = renderItem(1234.5);
 
       expect(input).toHaveValue("1.234,5");
+      expect(renderItem(0.009999, "EUR").input).toHaveValue("0,01");
 
       await user.click(input);
       await user.clear(input);

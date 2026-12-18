@@ -103,3 +103,10 @@ describe("convert", () => {
     expect(convert(1, "MNT", "USD", { USD: 1 }, { MNT: crypto(0.2) })).toBe(0.2);
   });
 });
+
+describe("signed amounts", () => {
+  it("ignores a minus sign typed into an amount", () => {
+    expect(parseLocalNumber("-5")).toBe(5);
+    expect(parseLocalNumber("-1,5")).toBe(1.5);
+  });
+});

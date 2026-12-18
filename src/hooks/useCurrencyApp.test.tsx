@@ -515,4 +515,41 @@ describe("useCurrencyApp offline rates", () => {
     expect(remove.mock.calls).toEqual([["exchange-rates-cache"], ["crypto-cache"]]);
   });
 
+
+  it("does not show a spinner when every cached source is fresh", async () => {
+    seedRates({
+      fiat: fiatSnapshot({ USD: 1, EUR: 0.9 }, Date.now()),
+      crypto: cryptoSnapshot(50_000, Date.now()),
+    });
+    const fetchMock = mockSuccess();
+    vi.stubGlobal("fetch", fetchMock);
+    const refreshing: boolean[] = [];
+
+    const { result } = renderHook(() => {
+      const state = useCurrencyApp();
+      refreshing.push(state.isRefreshing);
+      return state;
+    });
+
+    await flushAsyncWork();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(refreshing).not.toContain(true);
+    expect(result.current.isRefreshing).toBe(false);
+  });
+
+  it("writes favorites once per toggle, outside the state updater", () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    vi.stubGlobal("fetch", mockFailure());
+
+    const { result } = renderHook(() => useCurrencyApp(), { wrapper });
+
+    act(() => {
+      result.current.toggleFavorite("BTC");
+    });
+
+    const writes = setItem.mock.calls.filter(([key]) => key === "favorites");
+    expect(writes).toHaveLength(1);
+    expect(result.current.favorites).toEqual(["BTC"]);
+  });
 });
