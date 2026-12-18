@@ -40,9 +40,14 @@ export interface PWAUpdateStoreOptions {
   register?: RegisterSWLike;
   checkIntervalMs?: number;
   log?: (message: string, error?: unknown) => void;
+  /** Loads the version that is already active; tests inject a mock. */
+  reload?: () => void;
 }
 
 export const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
+
+/** Session storage keeps the toast closed across reloads of this tab while the same update waits. */
+const TOAST_DISMISSED_KEY = "pwaUpdateToastDismissed";
 
 type CheckResult = "no-registration" | "failed" | "installing" | "waiting" | "current";
 
@@ -53,10 +58,29 @@ const INITIAL_STATE: PWAUpdateState = {
   checkStatus: "idle",
 };
 
+function readToastDismissed(): boolean {
+  try {
+    return sessionStorage.getItem(TOAST_DISMISSED_KEY) === "1";
+  } catch {
+    // Storage can be blocked (private mode): the choice then lasts for this page only.
+    return false;
+  }
+}
+
+function writeToastDismissed(dismissed: boolean): void {
+  try {
+    if (dismissed) sessionStorage.setItem(TOAST_DISMISSED_KEY, "1");
+    else sessionStorage.removeItem(TOAST_DISMISSED_KEY);
+  } catch {
+    // See readToastDismissed.
+  }
+}
+
 export function createPWAUpdateStore(options: PWAUpdateStoreOptions = {}): PWAUpdateStore {
   const register = options.register ?? registerSW;
   const checkIntervalMs = options.checkIntervalMs ?? UPDATE_CHECK_INTERVAL_MS;
   const log = options.log ?? ((message, error) => console.error(message, error));
+  const reload = options.reload ?? (() => window.location.reload());
 
   let state = INITIAL_STATE;
   const listeners = new Set<() => void>();
@@ -71,8 +95,14 @@ export function createPWAUpdateStore(options: PWAUpdateStoreOptions = {}): PWAUp
     listeners.forEach((listener) => listener());
   };
 
-  /** Every new update gets its own toast, even if an earlier toast was closed. */
-  const offerUpdate = () => set({ needRefresh: true, updateToastDismissed: false });
+  /** Every waiting update gets its toast unless the user already closed it for that worker. */
+  const offerUpdate = () => set({ needRefresh: true, updateToastDismissed: readToastDismissed() });
+
+  /** The waiting update is gone (installed elsewhere, rolled back or evicted). */
+  const dropUpdate = () => {
+    writeToastDismissed(false);
+    set({ needRefresh: false });
+  };
 
   const performCheck = async (): Promise<CheckResult> => {
     const current = registration;
@@ -127,6 +157,32 @@ export function createPWAUpdateStore(options: PWAUpdateStoreOptions = {}): PWAUp
   };
 
   const installUpdate = async (): Promise<void> => {
+    const current = registration;
+    // Another tab already installed the update: this page still runs the previous worker,
+    // so loading the page again is all that is left to do.
+    const controller = navigator.serviceWorker?.controller ?? null;
+    if (current?.active && !current.waiting && current.active !== controller) {
+      dropUpdate();
+      reload();
+      return;
+    }
+    if (!current?.waiting) {
+      if (!current) {
+        // No registration yet: let the plugin decide whether anything is waiting.
+        writeToastDismissed(false);
+        await askServiceWorker();
+        return;
+      }
+      // The waiting worker disappeared; offer a fresh check instead of a button that does nothing.
+      dropUpdate();
+      await checkForUpdates();
+      return;
+    }
+    writeToastDismissed(false);
+    await askServiceWorker();
+  };
+
+  const askServiceWorker = async () => {
     if (!updateServiceWorker) return;
     try {
       await updateServiceWorker(true);
@@ -135,7 +191,10 @@ export function createPWAUpdateStore(options: PWAUpdateStoreOptions = {}): PWAUp
     }
   };
 
-  const dismissPrompt = () => set({ updateToastDismissed: true, offlineReady: false });
+  const dismissPrompt = () => {
+    if (state.needRefresh) writeToastDismissed(true);
+    set({ updateToastDismissed: true, offlineReady: false });
+  };
 
   const initialize = () => {
     if (initialized) return;
@@ -146,9 +205,7 @@ export function createPWAUpdateStore(options: PWAUpdateStoreOptions = {}): PWAUp
       onRegisteredSW: (_swScriptUrl, registered) => {
         registration = registered;
         if (registered?.waiting) offerUpdate();
-        // Registration alone only makes the browser re-check an old script
-        // (about once a day); ask explicitly so every app start looks for a
-        // new version. Skipped when an update is already waiting.
+        // Registering only makes the browser re-check an old script; ask for updates explicitly.
         void automaticCheck();
       },
       onNeedRefresh: offerUpdate,

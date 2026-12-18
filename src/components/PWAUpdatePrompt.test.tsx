@@ -120,4 +120,11 @@ describe("PWAUpdatePrompt", () => {
 
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("announces the update toast to assistive technology", () => {
+    render(<PWAUpdatePrompt updates={makeController({ needRefresh: true })} />);
+
+    expect(screen.getByRole("status")).toHaveTextContent(t().newVersionAvailable);
+  });
+
 });

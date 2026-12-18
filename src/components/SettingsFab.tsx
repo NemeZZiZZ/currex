@@ -228,6 +228,10 @@ export default function SettingsFab({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    {/* Announces the result of an update check started from the menu */}
+    <span role="status" aria-live="polite" className="sr-only">
+      {updates.checkStatus !== "idle" ? updateLabel(updates) : ""}
+    </span>
     </>
   );
 }

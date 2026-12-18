@@ -130,4 +130,18 @@ describe("SettingsFab application updates", () => {
     expect(controller.installUpdate).toHaveBeenCalledTimes(1);
     expect(controller.checkForUpdates).not.toHaveBeenCalled();
   });
+
+  it("announces the result of an update check to assistive technology", () => {
+    render(
+      <SettingsFab
+        theme="system"
+        onThemeChange={vi.fn()}
+        onReset={vi.fn()}
+        updates={makeController({ checkStatus: "up-to-date" })}
+      />,
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent(t().appUpToDate);
+  });
+
 });

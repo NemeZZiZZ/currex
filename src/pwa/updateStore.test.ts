@@ -6,7 +6,6 @@ import {
   type PWAUpdateState,
   type PWAUpdateStore,
   type RegisterSWLike,
-  UPDATE_CHECK_INTERVAL_MS,
 } from "./updateStore";
 
 const INTERVAL_MS = 1000;
@@ -39,6 +38,7 @@ function makeRegistration() {
     update: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
     installing: null as ServiceWorker | null,
     waiting: null as ServiceWorker | null,
+    active: null as ServiceWorker | null,
   };
 }
 
@@ -90,9 +90,6 @@ describe("pwaUpdateStore", () => {
     expect(vi.getTimerCount()).toBe(1);
   });
 
-  it("keeps the default automatic check interval at 30 minutes", () => {
-    expect(UPDATE_CHECK_INTERVAL_MS).toBe(30 * 60 * 1000);
-  });
 
   it("checks for an update as soon as the service worker is registered", async () => {
     const { store, register } = setup();
@@ -367,4 +364,84 @@ describe("pwaUpdateStore", () => {
       [false, true],
     ]);
   });
+
+  it("checks again 30 minutes after startup with the default interval", async () => {
+    const updateServiceWorker = vi.fn<UpdateServiceWorker>();
+    updateServiceWorker.mockResolvedValue(undefined);
+    const register = vi.fn<RegisterSWLike>();
+    register.mockReturnValue(updateServiceWorker);
+    const store = createPWAUpdateStore({ register, log: vi.fn() });
+    const registration = makeRegistration();
+
+    await registerWith(store, register, registration);
+    await vi.advanceTimersByTimeAsync(29 * 60 * 1000);
+    expect(registration.update).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(registration.update).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the update toast closed across reloads until the update is installed", async () => {
+    const first = setup();
+    first.store.initialize();
+    registrationOptions(first.register).onNeedRefresh?.();
+    first.store.dismissPrompt();
+
+    // A reload builds a new store while the same worker keeps waiting.
+    const second = setup();
+    const registration = makeRegistration();
+    registration.waiting = {} as ServiceWorker;
+    await registerWith(second.store, second.register, registration);
+
+    expect(second.store.getState()).toMatchObject({
+      needRefresh: true,
+      updateToastDismissed: true,
+    });
+
+    await second.store.installUpdate();
+
+    expect(second.updateServiceWorker).toHaveBeenCalledWith(true);
+    expect(sessionStorage.getItem("pwaUpdateToastDismissed")).toBeNull();
+  });
+
+  it("reloads into an update that another tab already installed", async () => {
+    const updateServiceWorker = vi.fn<UpdateServiceWorker>();
+    updateServiceWorker.mockResolvedValue(undefined);
+    const register = vi.fn<RegisterSWLike>();
+    register.mockReturnValue(updateServiceWorker);
+    const reload = vi.fn();
+    const store = createPWAUpdateStore({ register, log: vi.fn(), reload });
+    const registration = makeRegistration();
+    registration.active = {} as ServiceWorker;
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: { controller: {} as ServiceWorker },
+    });
+    await registerWith(store, register, registration);
+    registrationOptions(register).onNeedRefresh?.();
+
+    await store.installUpdate();
+
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(store.getState().needRefresh).toBe(false);
+    expect(updateServiceWorker).not.toHaveBeenCalled();
+  });
+
+  it("turns the install action into a fresh check when the waiting worker is gone", async () => {
+    const { store, register, updateServiceWorker } = setup();
+    const registration = makeRegistration();
+    await registerWith(store, register, registration);
+    registrationOptions(register).onNeedRefresh?.();
+
+    await store.installUpdate();
+
+    expect(store.getState()).toMatchObject({
+      needRefresh: false,
+      checkStatus: "up-to-date",
+    });
+    // The startup check plus the check that replaced the install action.
+    expect(registration.update).toHaveBeenCalledTimes(2);
+    expect(updateServiceWorker).not.toHaveBeenCalled();
+  });
+
 });
