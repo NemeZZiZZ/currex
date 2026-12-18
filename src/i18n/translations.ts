@@ -44,6 +44,7 @@ export interface Translations {
   sourceCode: string;
   /** Document (tab) title; every locale keeps the app name first. */
   appTitle: string;
+  appDescription: string;
 }
 
 const en: Translations = {
@@ -91,6 +92,7 @@ const en: Translations = {
   aboutBody: "I built it for my own needs when I got tired of seeing ads in every other converter.",
   sourceCode: "Source code",
   appTitle: "currex – Multi-currency Calculator",
+  appDescription: "Multi-currency calculator for converting fiat and crypto in real time",
 };
 
 const ru: Translations = {
@@ -138,6 +140,7 @@ const ru: Translations = {
   aboutBody: "Я сделал его для своих нужд, когда устал видеть рекламу в каждом другом конвертере.",
   sourceCode: "Исходный код",
   appTitle: "currex — мультивалютный калькулятор",
+  appDescription: "Мультивалютный калькулятор для конвертации фиатных валют и криптовалют в реальном времени",
 };
 
 const zh: Translations = {
@@ -185,6 +188,7 @@ const zh: Translations = {
   aboutBody: "我因为厌倦了其他每个转换器里的广告，为了自己的需求而制作了它。",
   sourceCode: "源代码",
   appTitle: "currex — 多币种计算器",
+  appDescription: "用于实时兑换法币和加密货币的多币种计算器",
 };
 
 const hi: Translations = {
@@ -232,6 +236,7 @@ const hi: Translations = {
   aboutBody: "मैंने इसे अपनी ज़रूरतों के लिए बनाया जब मुझे हर दूसरे कन्वर्टर में विज्ञापन देखने से थक गया था।",
   sourceCode: "सोर्स कोड",
   appTitle: "currex — मल्टी-करेंसी कैलकुलेटर",
+  appDescription: "फियट और क्रिप्टो को रियल टाइम में बदलने के लिए मल्टी-करेंसी कैलकुलेटर",
 };
 
 const es: Translations = {
@@ -279,6 +284,7 @@ const es: Translations = {
   aboutBody: "La creé para mis propias necesidades cuando me cansé de ver anuncios en todos los demás conversores.",
   sourceCode: "Código fuente",
   appTitle: "currex – Calculadora multidivisa",
+  appDescription: "Calculadora multidivisa para convertir monedas fiat y criptomonedas en tiempo real",
 };
 
 const fr: Translations = {
@@ -326,6 +332,7 @@ const fr: Translations = {
   aboutBody: "Je l'ai créé pour mes propres besoins quand j'en ai eu marre de voir des pubs dans tous les autres convertisseurs.",
   sourceCode: "Code source",
   appTitle: "currex – Calculateur multidevise",
+  appDescription: "Calculateur multidevise pour convertir les devises fiat et les cryptomonnaies en temps réel",
 };
 
 const ar: Translations = {
@@ -373,6 +380,7 @@ const ar: Translations = {
   aboutBody: "صنعته لاحتياجاتي الخاصة عندما سئمت من رؤية الإعلانات في كل محول آخر.",
   sourceCode: "الكود المصدري",
   appTitle: "currex — حاسبة عملات متعددة",
+  appDescription: "حاسبة عملات متعددة لتحويل العملات التقليدية والعملات الرقمية في الوقت الفعلي",
 };
 
 const bn: Translations = {
@@ -420,6 +428,7 @@ const bn: Translations = {
   aboutBody: "আমি অন্য প্রতিটি কনভার্টারে বিজ্ঞাপন দেখতে ক্লান্ত হয়ে পড়েছিলাম তখন আমি এটি আমার নিজের প্রয়োজনে তৈরি করেছিলাম।",
   sourceCode: "সোর্স কোড",
   appTitle: "currex — মাল্টি-কারেন্সি ক্যালকুলেটর",
+  appDescription: "ফিয়াট ও ক্রিপ্টোকারেন্সি রিয়েল টাইমে রূপান্তরের জন্য মাল্টি-কারেন্সি ক্যালকুলেটর",
 };
 
 const pt: Translations = {
@@ -467,6 +476,7 @@ const pt: Translations = {
   aboutBody: "La creé para mis propias necesidades cuando me cansé de ver anuncios en todos los demás conversores.",
   sourceCode: "Código-fonte",
   appTitle: "currex – Calculadora multimoeda",
+  appDescription: "Calculadora multimoeda para converter moedas fiduciárias e criptomoedas em tempo real",
 };
 
 const ja: Translations = {
@@ -514,6 +524,7 @@ const ja: Translations = {
   aboutBody: "他のどのコンバーターにも広告が表示されるのに疲れて、自分のために作りました。",
   sourceCode: "ソースコード",
   appTitle: "currex — マルチ通貨電卓",
+  appDescription: "フィアット通貨と暗号通貨をリアルタイムで換算するマルチ通貨電卓",
 };
 
 const de: Translations = {
@@ -561,6 +572,7 @@ const de: Translations = {
   aboutBody: "Ich habe es für meine eigenen Bedürfnisse gebaut, als ich es satt hatte, in jedem anderen Konverter Werbung zu sehen.",
   sourceCode: "Quellcode",
   appTitle: "currex – Mehrwährungsrechner",
+  appDescription: "Rechner für mehrere Währungen: Fiat- und Kryptowährungen in Echtzeit umrechnen",
 };
 
 const ko: Translations = {
@@ -608,6 +620,7 @@ const ko: Translations = {
   aboutBody: "다른 모든 변환기에서 광고를 보는 것에 지쳐서 내 필요를 위해 만들었습니다.",
   sourceCode: "소스 코드",
   appTitle: "currex — 다중 통화 계산기",
+  appDescription: "법정 화폐와 암호화폐를 실시간으로 환산하는 다중 통화 계산기",
 };
 
 const tr: Translations = {
@@ -655,6 +668,7 @@ const tr: Translations = {
   aboutBody: "Diğer tüm dönüştürücülerde reklam görmekten bıktığımda kendi ihtiyaçlarım için yaptım.",
   sourceCode: "Kaynak kodu",
   appTitle: "currex – Çoklu Para Birimi Hesaplayıcısı",
+  appDescription: "Fiat ve kripto paraları gerçek zamanlı dönüştüren çoklu para birimi hesaplayıcısı",
 };
 
 const it: Translations = {
@@ -702,6 +716,7 @@ const it: Translations = {
   aboutBody: "L'ho creato per le mie esigenze quando mi sono stancato di vedere pubblicità in ogni altro convertitore.",
   sourceCode: "Codice sorgente",
   appTitle: "currex – Calcolatore multivaluta",
+  appDescription: "Calcolatore multivaluta per convertire valute fiat e criptovalute in tempo reale",
 };
 
 const id: Translations = {
@@ -749,6 +764,7 @@ const id: Translations = {
   aboutBody: "Saya membuatnya untuk kebutuhan saya sendiri ketika saya lelah melihat iklan di setiap konverter lain.",
   sourceCode: "Kode sumber",
   appTitle: "currex – Kalkulator Mata Uang Ganda",
+  appDescription: "Kalkulator mata uang ganda untuk mengonversi mata uang fiat dan kripto secara real time",
 };
 
 export const translations: Record<string, Translations> = {
@@ -790,6 +806,19 @@ function applyDocumentLanguage(code: string): void {
   document.documentElement.lang = code;
   document.documentElement.dir = RTL_LANGUAGES.has(code) ? "rtl" : "ltr";
   document.title = translations[code]?.appTitle ?? en.appTitle;
+  // The manifest carries the home-screen name and description, so it follows
+  // the language too; the English one is the manifest vite-plugin-pwa generates.
+  const manifest = `${import.meta.env.BASE_URL}manifest`;
+  const suffix = code === "en" ? "" : "." + code;
+  document
+    .querySelector('link[rel="manifest"]')
+    ?.setAttribute("href", `${manifest}${suffix}.webmanifest`);
+  document
+    .querySelector('meta[name="description"]')
+    ?.setAttribute(
+      "content",
+      translations[code]?.appDescription ?? en.appDescription,
+    );
 }
 
 let currentLang = getInitialLanguage();

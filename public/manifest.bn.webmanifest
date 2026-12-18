@@ -1,0 +1,33 @@
+{
+  "name": "currex — মাল্টি-কারেন্সি ক্যালকুলেটর",
+  "short_name": "currex",
+  "description": "ফিয়াট ও ক্রিপ্টোকারেন্সি রিয়েল টাইমে রূপান্তরের জন্য মাল্টি-কারেন্সি ক্যালকুলেটর",
+  "start_url": "/currex/",
+  "display": "standalone",
+  "background_color": "#0D1117",
+  "theme_color": "#0D1117",
+  "lang": "bn",
+  "scope": "/currex/",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "dir": "ltr"
+}

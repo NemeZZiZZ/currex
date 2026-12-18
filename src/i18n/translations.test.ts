@@ -40,4 +40,26 @@ describe("translations", () => {
       expect(document.title, code).toBe(translations[code]?.appTitle);
     }
   });
+
+  it("points the manifest link and description at the selected language", () => {
+    const link = document.createElement("link");
+    link.rel = "manifest";
+    link.href = "/manifest.webmanifest";
+    const description = document.createElement("meta");
+    description.name = "description";
+    document.head.append(link, description);
+
+    try {
+      setLanguage("de");
+      expect(link.getAttribute("href")).toBe("/manifest.de.webmanifest");
+      expect(description.content).toBe(translations.de?.appDescription);
+
+      setLanguage("en");
+      expect(link.getAttribute("href")).toBe("/manifest.webmanifest");
+      expect(description.content).toBe(english().appDescription);
+    } finally {
+      link.remove();
+      description.remove();
+    }
+  });
 });

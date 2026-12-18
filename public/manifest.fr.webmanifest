@@ -1,0 +1,33 @@
+{
+  "name": "currex – Calculateur multidevise",
+  "short_name": "currex",
+  "description": "Calculateur multidevise pour convertir les devises fiat et les cryptomonnaies en temps réel",
+  "start_url": "/currex/",
+  "display": "standalone",
+  "background_color": "#0D1117",
+  "theme_color": "#0D1117",
+  "lang": "fr",
+  "scope": "/currex/",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "dir": "ltr"
+}
