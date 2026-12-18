@@ -93,7 +93,7 @@ Initialization is synchronous through lazy React state initialization:
 1. Read and validate the new-format snapshots. Any age is acceptable for display.
 2. If no new crypto snapshot exists, read the legacy `cryptoList` plus `cryptoListTime` as an in-memory fallback after validation.
 3. For upgrades from the current release, if either new snapshot is absent, asynchronously attempt a one-time migration from the old named Workbox runtime caches (`exchange-rates-cache` and `crypto-cache`). Read the matching GET response through Cache Storage, parse a clone, and apply the same semantic validation as a network response. This preserves previously downloaded fiat data as well as crypto data for the first offline launch after the app update.
-4. A validated Workbox migration may populate the new snapshot without a new network request because it preserves an already downloaded payload rather than refreshing it. Use a valid response `Date` header for `fetchedAt`; for crypto, fall back to a valid legacy `cryptoListTime`. If neither exists, store timestamp `0`, treat the snapshot as stale, and do not display a fabricated update time.
+4. A validated Workbox migration may populate the new snapshot without a new network request because it preserves an already downloaded payload rather than refreshing it. Browsers keep only CORS-safelisted headers on cross-origin responses, and neither provider exposes `Date` (verified in Chrome against both APIs: only `cache-control`, `content-type`, `content-length`, `per-page` and `total` survive in Cache Storage), so a migrated fiat snapshot normally has no trustworthy time and is refreshed on the first launch with a connection. Use a valid response `Date` header for `fetchedAt` when a provider does expose one; for crypto, fall back to a valid legacy `cryptoListTime`. If neither exists, store timestamp `0`, treat the snapshot as stale, and do not display a fabricated update time. *(Amended at final review: the original wording assumed `Date` would be available.)*
 5. All other new-format snapshots are written only after validated network success. Legacy data is never treated as a fresh network response.
 6. Corrupt, unreadable, opaque, or semantically invalid legacy cache entries are ignored and can be replaced by a later successful download. A migration failure never blocks rendering or background revalidation.
 
@@ -164,7 +164,7 @@ Additional state corrections:
 
 - Register at application startup.
 - On registration, retain the `ServiceWorkerRegistration` for update checks.
-- Check automatically every 30 minutes, when the document becomes visible, and when the browser comes back online.
+- Check automatically right after registration at startup, then every 30 minutes, when the document becomes visible, and when the browser comes back online. *(Startup check added at final review: it matches the approved approach and the README; registration alone only makes the browser re-check a script that is over 24 hours old.)*
 - Automatic check failures preserve current state and may be logged; they must not interrupt the user.
 - Manual check failures produce an explicit menu error state.
 - Avoid duplicate timers/listeners in React StrictMode.

@@ -146,6 +146,10 @@ export function createPWAUpdateStore(options: PWAUpdateStoreOptions = {}): PWAUp
       onRegisteredSW: (_swScriptUrl, registered) => {
         registration = registered;
         if (registered?.waiting) offerUpdate();
+        // Registration alone only makes the browser re-check an old script
+        // (about once a day); ask explicitly so every app start looks for a
+        // new version. Skipped when an update is already waiting.
+        void automaticCheck();
       },
       onNeedRefresh: offerUpdate,
       onOfflineReady: () => set({ offlineReady: true }),

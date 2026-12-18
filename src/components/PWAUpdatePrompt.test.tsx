@@ -99,6 +99,22 @@ describe("PWAUpdatePrompt", () => {
     expect(controller.installUpdate).not.toHaveBeenCalled();
   });
 
+  it("lets a long localized button label wrap onto its own row", () => {
+    const { container } = render(
+      <PWAUpdatePrompt updates={makeController({ needRefresh: true })} />,
+    );
+    const toast = container.firstElementChild;
+    const message = screen.getByText(t().newVersionAvailable).parentElement;
+    if (!(toast instanceof HTMLElement) || !(message instanceof HTMLElement)) {
+      throw new Error("toast message not rendered");
+    }
+
+    // On a narrow screen a long label must not squeeze the message out of
+    // its row: the row wraps, and the message keeps a usable width.
+    expect(toast).toHaveClass("flex-wrap");
+    expect(message).toHaveClass("min-w-0", "flex-[1_1_10rem]");
+  });
+
   it("renders nothing when there is nothing to announce", () => {
     const { container } = render(<PWAUpdatePrompt updates={makeController()} />);
 

@@ -90,6 +90,30 @@ function mockFailure() {
   });
 }
 
+/** Every call answers through its own gate, so a test controls when each source replies. */
+function mockGatedFetch() {
+  const calls: { fiat: boolean; resolve: (value: unknown) => void }[] = [];
+  const fetchMock = vi.fn((input: RequestInfo | URL) => {
+    const gate = deferred<unknown>();
+    calls.push({
+      fiat: String(input).includes("exchangerate-api"),
+      resolve: gate.resolve,
+    });
+    return Promise.resolve({ ok: true, json: () => gate.promise });
+  });
+  return { fetchMock, calls };
+}
+
+function succeed(
+  calls: { fiat: boolean; resolve: (value: unknown) => void }[],
+  price = 50_000,
+  eur = 0.9,
+) {
+  for (const call of calls) {
+    call.resolve(call.fiat ? { rates: { USD: 1, EUR: eur } } : cryptoPayload(price));
+  }
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((resolvePromise) => {
@@ -364,5 +388,64 @@ describe("useCurrencyApp offline rates", () => {
       code: "USD",
       value: 0,
     });
+  });
+
+  it("keeps refreshing through a joined and a queued refresh, then settles", async () => {
+    const { fetchMock, calls } = mockGatedFetch();
+    seedRates();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { result } = renderHook(() => useCurrencyApp(), { wrapper });
+
+    // Automatic startup revalidation: one request per source, cached values still shown.
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(result.current.isRefreshing).toBe(true);
+    expectOfflineValues(result);
+
+    // A manual refresh during the automatic pass joins it and queues one forced pass.
+    let manual!: Promise<void>;
+    act(() => {
+      manual = result.current.refreshRates();
+    });
+    expect(result.current.isRefreshing).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    // The automatic pass succeeds with unchanged data; the forced pass starts at once.
+    await act(async () => {
+      succeed(calls.slice(0, 2));
+    });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+    expect(result.current.isRefreshing).toBe(true);
+    expectOfflineValues(result);
+
+    // The forced pass succeeds with new prices: values recalculate and the spinner stops.
+    await act(async () => {
+      succeed(calls.slice(2), 100_000, 0.8);
+      await manual;
+    });
+    await waitFor(() => expect(result.current.isRefreshing).toBe(false));
+    expect(result.current.currentValues).toEqual({ USD: 100, EUR: 80, BTC: 0.001 });
+    expect(result.current.hasError).toBe(false);
+  });
+
+  it("finishes an in-flight refresh after unmount without errors", async () => {
+    const { fetchMock, calls } = mockGatedFetch();
+    seedRates();
+    vi.stubGlobal("fetch", fetchMock);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const { unmount } = renderHook(() => useCurrencyApp(), { wrapper });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+    unmount();
+    await act(async () => {
+      succeed(calls, 100_000, 0.8);
+      await flushAsyncWork();
+    });
+
+    expect(consoleError).not.toHaveBeenCalled();
+    // Valid data that arrives late is still kept for the next launch.
+    expect(loadFiatSnapshot()?.rates.EUR).toBe(0.8);
+    expect(loadCryptoSnapshot()?.coins.BTC?.price).toBe(100_000);
   });
 });

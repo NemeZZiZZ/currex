@@ -183,7 +183,9 @@ describe("rate downloads", () => {
 });
 
 describe("legacy Workbox migration", () => {
-  it("reads only the two old caches and their provider URLs", async () => {
+  // Browsers hide `Date` on cross-origin CORS responses and neither provider exposes
+  // it (verified in Chrome), so this branch only runs if a provider starts exposing it.
+  it("reads only the two old caches and their provider URLs when a Date header is exposed", async () => {
     const fiatDate = "Wed, 16 Dec 2026 12:00:00 GMT";
     const cryptoDate = "Wed, 16 Dec 2026 13:00:00 GMT";
     const open = vi.fn(async (name: string) => ({
@@ -224,6 +226,44 @@ describe("legacy Workbox migration", () => {
     });
     for (const result of open.mock.results) {
       const cache = await result.value;
+      expect(cache.put).not.toHaveBeenCalled();
+      expect(cache.delete).not.toHaveBeenCalled();
+    }
+  });
+
+  it("migrates real cached CORS responses, which carry no Date header, without a fiat time", async () => {
+    // This is the path real browsers take: the stored responses only keep
+    // CORS-safelisted headers, so fiat has no trustworthy timestamp.
+    localStorage.setItem("cryptoListTime", "1234");
+    const open = vi.fn(async (name: string) => ({
+      match: vi.fn(async (url: string) => {
+        if (name === "exchange-rates-cache" && url === FIAT_RATES_URL) {
+          return cachedResponse({ rates: { EUR: 0.9 } });
+        }
+        if (name === "crypto-cache" && url === CRYPTO_RATES_URL) {
+          return cachedResponse([
+            { id: "bitcoin", symbol: "btc", name: "Bitcoin", image: "btc.png", current_price: 50_000 },
+          ]);
+        }
+        return undefined;
+      }),
+      put: vi.fn(),
+      delete: vi.fn(),
+    }));
+    vi.stubGlobal("caches", { open });
+
+    const result = await migrateWorkboxSnapshots();
+
+    expect(result.fiat).toEqual({
+      version: 1,
+      base: "USD",
+      rates: { EUR: 0.9, USD: 1 },
+      fetchedAt: 0,
+    });
+    expect(result.crypto?.fetchedAt).toBe(1234);
+    expect(result.crypto?.coins.BTC?.price).toBe(50_000);
+    for (const opened of open.mock.results) {
+      const cache = await opened.value;
       expect(cache.put).not.toHaveBeenCalled();
       expect(cache.delete).not.toHaveBeenCalled();
     }

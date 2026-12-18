@@ -77,7 +77,10 @@ manifest, and offline caching.
   last good values and see a "couldn't update rates" notice.
 - Currencies whose rate is not available yet are shown empty and are filled in
   as soon as a valid rate arrives; nothing is stored as a fake zero.
-- Rates cached by earlier versions of the app are migrated on first launch.
+- Rates cached by earlier versions of the app are migrated on first launch. Their age
+  is unknown (browsers do not keep the response date), so they are treated as stale
+  and refreshed on the first launch with a connection; no update time is shown for
+  them until then.
 
 ## App Updates
 
@@ -101,9 +104,10 @@ git push origin main
 
 ## APIs Used
 
-| API                                                       | Purpose               | Stored                                                                           |
-| --------------------------------------------------------- | --------------------- | --------------------------------------------------------------------------------- |
-| [exchangerate-api.com](https://www.exchangerate-api.com/) | Fiat currency rates   | Locally after each successful download; refreshed automatically after 1 hour |
+| API                                                         | Purpose                 | Stored                                                                                                    |
+| ----------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| [exchangerate-api.com](https://www.exchangerate-api.com/)   | Fiat currency rates     | Locally after each successful download; refreshed in the background at app start once older than 1 hour   |
+| [CoinGecko](https://www.coingecko.com/)                     | Cryptocurrency prices   | Locally after each successful download; refreshed in the background at app start once older than 1 hour   |
 | [CoinGecko](https://www.coingecko.com/)                   | Cryptocurrency prices | Locally after each successful download; refreshed automatically after 1 hour |
 
 Currency flags are generated locally from currency codes (regional indicator

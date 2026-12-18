@@ -45,12 +45,18 @@ function makeRegistration() {
 type Registration = ReturnType<typeof makeRegistration>;
 
 /** Registers the worker and hands the store its registration, like vite-plugin-pwa does. */
-function registerWith(store: PWAUpdateStore, register: RegisterSWLike, registration: Registration) {
+async function registerWith(
+  store: PWAUpdateStore,
+  register: RegisterSWLike,
+  registration: Registration,
+) {
   store.initialize();
   registrationOptions(register).onRegisteredSW?.(
     "/currex/sw.js",
     registration as unknown as ServiceWorkerRegistration,
   );
+  // Registration triggers one automatic startup check; let it settle.
+  await vi.advanceTimersByTimeAsync(0);
 }
 
 function setVisibility(state: "visible" | "hidden") {
@@ -86,6 +92,35 @@ describe("pwaUpdateStore", () => {
 
   it("keeps the default automatic check interval at 30 minutes", () => {
     expect(UPDATE_CHECK_INTERVAL_MS).toBe(30 * 60 * 1000);
+  });
+
+  it("checks for an update as soon as the service worker is registered", async () => {
+    const { store, register } = setup();
+    const registration = makeRegistration();
+
+    store.initialize();
+    registrationOptions(register).onRegisteredSW?.(
+      "/currex/sw.js",
+      registration as unknown as ServiceWorkerRegistration,
+    );
+    expect(registration.update).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(registration.update).toHaveBeenCalledTimes(1);
+    // Automatic checks are quiet: the Settings item keeps its normal label.
+    expect(store.getState().checkStatus).toBe("idle");
+  });
+
+  it("does not check at registration when an update is already waiting", async () => {
+    const { store, register } = setup();
+    const registration = makeRegistration();
+    registration.waiting = {} as ServiceWorker;
+
+    await registerWith(store, register, registration);
+
+    expect(registration.update).not.toHaveBeenCalled();
+    expect(store.getState().needRefresh).toBe(true);
   });
 
   it("onNeedRefresh exposes the update and dismissing hides prompts while keeping the update", () => {
@@ -136,7 +171,7 @@ describe("pwaUpdateStore", () => {
   it("a failed manual check resolves to a retryable error and a later check recovers", async () => {
     const { store, log, register } = setup();
     const registration = makeRegistration();
-    registerWith(store, register, registration);
+    await registerWith(store, register, registration);
     registration.update.mockRejectedValueOnce(new Error("offline"));
 
     await store.checkForUpdates();
@@ -147,7 +182,7 @@ describe("pwaUpdateStore", () => {
     await store.checkForUpdates();
 
     expect(store.getState().checkStatus).toBe("up-to-date");
-    expect(registration.update).toHaveBeenCalledTimes(2);
+    expect(registration.update).toHaveBeenCalledTimes(3);
   });
 
   it("a manual check without a registration resolves to error instead of throwing", async () => {
@@ -173,7 +208,7 @@ describe("pwaUpdateStore", () => {
   it("a still-installing worker does not claim up-to-date", async () => {
     const { store, register } = setup();
     const registration = makeRegistration();
-    registerWith(store, register, registration);
+    await registerWith(store, register, registration);
     registration.update.mockImplementationOnce(async () => {
       registration.installing = {} as ServiceWorker;
     });
@@ -187,7 +222,7 @@ describe("pwaUpdateStore", () => {
   it("a waiting worker found by a manual check exposes the update", async () => {
     const { store, register } = setup();
     const registration = makeRegistration();
-    registerWith(store, register, registration);
+    await registerWith(store, register, registration);
     registration.update.mockImplementationOnce(async () => {
       registration.waiting = {} as ServiceWorker;
     });
@@ -198,12 +233,12 @@ describe("pwaUpdateStore", () => {
     expect(store.getState().checkStatus).toBe("idle");
   });
 
-  it("a registration that already has a waiting worker exposes the update", () => {
+  it("a registration that already has a waiting worker exposes the update", async () => {
     const { store, register } = setup();
     const registration = makeRegistration();
     registration.waiting = {} as ServiceWorker;
 
-    registerWith(store, register, registration);
+    await registerWith(store, register, registration);
 
     expect(store.getState().needRefresh).toBe(true);
   });
@@ -211,6 +246,7 @@ describe("pwaUpdateStore", () => {
   it("joins a second manual check to the active one and skips automatic checks meanwhile", async () => {
     const { store, register } = setup();
     const registration = makeRegistration();
+    await registerWith(store, register, registration);
     let release!: () => void;
     registration.update.mockImplementationOnce(
       () =>
@@ -218,7 +254,6 @@ describe("pwaUpdateStore", () => {
           release = resolve;
         }),
     );
-    registerWith(store, register, registration);
 
     const first = store.checkForUpdates();
     const second = store.checkForUpdates();
@@ -226,25 +261,29 @@ describe("pwaUpdateStore", () => {
     await vi.advanceTimersByTimeAsync(INTERVAL_MS);
     window.dispatchEvent(new Event("online"));
 
-    expect(registration.update).toHaveBeenCalledTimes(1);
+    // The startup check plus the one joined manual check.
+    expect(registration.update).toHaveBeenCalledTimes(2);
 
     release();
     await Promise.all([first, second]);
 
-    expect(registration.update).toHaveBeenCalledTimes(1);
+    expect(registration.update).toHaveBeenCalledTimes(2);
     expect(store.getState().checkStatus).toBe("up-to-date");
   });
 
   it("skips every check while an update is waiting", async () => {
     const { store, register } = setup();
     const registration = makeRegistration();
-    registerWith(store, register, registration);
+    await registerWith(store, register, registration);
     registrationOptions(register).onNeedRefresh?.();
 
     await store.checkForUpdates();
     await vi.advanceTimersByTimeAsync(INTERVAL_MS);
+    window.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(registration.update).not.toHaveBeenCalled();
+    // Only the startup check ran, before the update was reported.
+    expect(registration.update).toHaveBeenCalledTimes(1);
   });
 
   it("installUpdate asks the service worker to skip waiting and reload", async () => {
@@ -260,24 +299,25 @@ describe("pwaUpdateStore", () => {
   it("automatic checks run on the interval, when visible, and when online", async () => {
     const { store, register } = setup();
     const registration = makeRegistration();
-    registerWith(store, register, registration);
+    await registerWith(store, register, registration);
 
+    // Counts include the automatic check that ran at registration.
     await vi.advanceTimersByTimeAsync(INTERVAL_MS);
-    expect(registration.update).toHaveBeenCalledTimes(1);
+    expect(registration.update).toHaveBeenCalledTimes(2);
 
     setVisibility("hidden");
     document.dispatchEvent(new Event("visibilitychange"));
     await vi.advanceTimersByTimeAsync(0);
-    expect(registration.update).toHaveBeenCalledTimes(1);
+    expect(registration.update).toHaveBeenCalledTimes(2);
 
     setVisibility("visible");
     document.dispatchEvent(new Event("visibilitychange"));
     await vi.advanceTimersByTimeAsync(0);
-    expect(registration.update).toHaveBeenCalledTimes(2);
+    expect(registration.update).toHaveBeenCalledTimes(3);
 
     window.dispatchEvent(new Event("online"));
     await vi.advanceTimersByTimeAsync(0);
-    expect(registration.update).toHaveBeenCalledTimes(3);
+    expect(registration.update).toHaveBeenCalledTimes(4);
 
     expect(store.getState().checkStatus).toBe("idle");
   });
@@ -285,7 +325,7 @@ describe("pwaUpdateStore", () => {
   it("automatic check failures preserve the current state", async () => {
     const { store, log, register } = setup();
     const registration = makeRegistration();
-    registerWith(store, register, registration);
+    await registerWith(store, register, registration);
     registration.update.mockRejectedValue(new Error("offline"));
 
     window.dispatchEvent(new Event("online"));
@@ -298,7 +338,7 @@ describe("pwaUpdateStore", () => {
   it("dispose removes the interval and the automatic check listeners", async () => {
     const { store, register } = setup();
     const registration = makeRegistration();
-    registerWith(store, register, registration);
+    await registerWith(store, register, registration);
 
     store.dispose();
 
@@ -307,7 +347,8 @@ describe("pwaUpdateStore", () => {
     document.dispatchEvent(new Event("visibilitychange"));
     window.dispatchEvent(new Event("online"));
 
-    expect(registration.update).not.toHaveBeenCalled();
+    // Only the startup check ran, before dispose.
+    expect(registration.update).toHaveBeenCalledTimes(1);
   });
 
   it("notifies subscribers on every state change", () => {

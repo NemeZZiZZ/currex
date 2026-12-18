@@ -17,8 +17,8 @@ export default function PWAUpdatePrompt({ updates }: PWAUpdatePromptProps) {
   if (!showUpdate && !updates.offlineReady) return null;
 
   return (
-    <div className="fixed inset-x-0 bottom-24 z-50 mx-auto flex max-w-sm items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-lg px-4 left-4 right-4 ml-0">
-      <div className="min-w-0 flex-1 text-sm">
+    <div className="fixed inset-x-0 bottom-24 z-50 mx-auto flex max-w-sm flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-lg px-4 left-4 right-4 ml-0">
+      <div className="min-w-0 flex-[1_1_10rem] text-sm">
         {showUpdate ? (
           <span className="text-foreground">
             {t().newVersionAvailable}
