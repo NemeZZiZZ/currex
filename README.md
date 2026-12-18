@@ -9,7 +9,8 @@ converter.
 ## Features
 
 - **Fiat currencies** — 160+ currencies, live rates
-- **Cryptocurrencies** — 1000+ coins from CoinGecko
+- **Cryptocurrencies** — the top 1000 coins from CoinGecko, fetched
+  page by page when the provider caps the page size
 - **Favorites** — star currencies for quick access
 - **Drag-and-drop** — reorder currencies by dragging the handle
 - **Offline-first PWA** — installable; the last successfully downloaded rates

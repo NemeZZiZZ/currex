@@ -343,3 +343,147 @@ describe("legacy Workbox migration", () => {
     expect(result.fiat).toBeNull();
   });
 });
+
+describe("crypto pagination", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function pageRows(from: number, count: number) {
+    return Array.from({ length: count }, (_, index) => {
+      const n = from + index;
+      return {
+        id: `coin-${n}`,
+        symbol: `c${n}`,
+        name: `Coin ${n}`,
+        image: `https://example.com/${n}.png`,
+        current_price: n,
+      };
+    });
+  }
+
+  function pageResponse(rows: unknown[], pageSize: number) {
+    return new Response(JSON.stringify(rows), {
+      status: 200,
+      headers: {
+        "content-type": "application/json",
+        "per-page": String(pageSize),
+      },
+    });
+  }
+
+  /** Serves `pageSize` rows per page; `overrides[page]` replaces page `page`. */
+  function servePages(
+    pageSize: number,
+    overrides: Record<number, Response | unknown[]> = {},
+  ) {
+    return vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const page = Number(url.searchParams.get("page") ?? "1");
+      const override = overrides[page];
+      if (override instanceof Response) return override;
+      const rows = Array.isArray(override)
+        ? override
+        : pageRows((page - 1) * pageSize + 1, pageSize);
+      return pageResponse(rows, pageSize);
+    });
+  }
+
+  function install(fetchMock: ReturnType<typeof servePages>) {
+    vi.stubGlobal("fetch", fetchMock);
+  }
+
+  /** "per_page/page" of every request, in order. */
+  function requestedPages(fetchMock: ReturnType<typeof servePages>) {
+    return fetchMock.mock.calls.map(([input]) => {
+      const url = new URL(String(input));
+      return `${url.searchParams.get("per_page")}/${url.searchParams.get("page")}`;
+    });
+  }
+
+  it("fetches the remaining pages when the provider clamps the page size", async () => {
+    const fetchMock = servePages(100);
+    install(fetchMock);
+
+    const snapshot = await fetchCryptoSnapshot();
+
+    expect(Object.keys(snapshot.coins)).toHaveLength(1000);
+    expect(snapshot.coins.C1?.price).toBe(1);
+    expect(snapshot.coins.C1000?.price).toBe(1000);
+    expect(requestedPages(fetchMock)).toEqual([
+      "1000/1",
+      "100/2",
+      "100/3",
+      "100/4",
+      "100/5",
+      "100/6",
+      "100/7",
+      "100/8",
+      "100/9",
+      "100/10",
+    ]);
+    expect(fetchMock).toHaveBeenNthCalledWith(1, CRYPTO_RATES_URL, {
+      cache: "no-store",
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining("per_page=100&page=2"),
+      { cache: "no-store" },
+    );
+  });
+
+  it("uses a single request when the first page already holds the target", async () => {
+    const fetchMock = servePages(1000);
+    install(fetchMock);
+
+    const snapshot = await fetchCryptoSnapshot();
+
+    expect(Object.keys(snapshot.coins)).toHaveLength(1000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops at a page shorter than the page size", async () => {
+    const fetchMock = servePages(100, { 2: pageRows(101, 40) });
+    install(fetchMock);
+
+    const snapshot = await fetchCryptoSnapshot();
+
+    expect(Object.keys(snapshot.coins)).toHaveLength(140);
+    expect(requestedPages(fetchMock)).toEqual(["1000/1", "100/2"]);
+  });
+
+  it("rejects the whole refresh when a later page fails and keeps the saved snapshot", async () => {
+    saveCryptoSnapshot(cryptoSnapshot());
+    const fetchMock = servePages(100, {
+      3: new Response("", { status: 503 }),
+    });
+    install(fetchMock);
+
+    await expect(fetchCryptoSnapshot()).rejects.toThrow("503");
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(loadCryptoSnapshot()?.coins).toEqual({ BTC: cryptoEntry() });
+  });
+
+  it("caps the refresh at ten requests", async () => {
+    const fetchMock = servePages(30);
+    install(fetchMock);
+
+    const snapshot = await fetchCryptoSnapshot();
+
+    expect(fetchMock).toHaveBeenCalledTimes(10);
+    expect(Object.keys(snapshot.coins)).toHaveLength(300);
+  });
+
+  it("does not paginate when the provider sends no page size header", async () => {
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify(pageRows(1, 100)), { status: 200 }),
+    );
+    install(fetchMock);
+
+    const snapshot = await fetchCryptoSnapshot();
+
+    expect(Object.keys(snapshot.coins)).toHaveLength(100);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

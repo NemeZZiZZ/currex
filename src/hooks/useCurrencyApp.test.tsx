@@ -76,6 +76,7 @@ function mockSuccess(price = 50_000, eur = 0.9) {
     const url = String(input);
     return {
       ok: true,
+      headers: new Headers(),
       json: async () =>
         url.includes("exchangerate-api")
           ? { rates: { USD: 1, EUR: eur } }
@@ -99,7 +100,7 @@ function mockGatedFetch() {
       fiat: String(input).includes("exchangerate-api"),
       resolve: gate.resolve,
     });
-    return Promise.resolve({ ok: true, json: () => gate.promise });
+    return Promise.resolve({ ok: true, headers: new Headers(), json: () => gate.promise });
   });
   return { fetchMock, calls };
 }
@@ -173,6 +174,7 @@ describe("useCurrencyApp offline rates", () => {
     const crypto = deferred<ReturnType<typeof cryptoPayload>>();
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => ({
       ok: true,
+      headers: new Headers(),
       json: async () =>
         String(input).includes("exchangerate-api")
           ? fiat.promise

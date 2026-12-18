@@ -211,12 +211,64 @@ export function saveCryptoSnapshot(snapshot: CryptoRatesSnapshot): void {
   saveJSON(CRYPTO_SNAPSHOT_KEY, snapshot);
 }
 
-async function downloadJSON(url: string): Promise<unknown> {
+async function fetchJSON(
+  url: string,
+): Promise<{ response: Response; data: unknown }> {
   const response = await fetch(url, { cache: "no-store" });
   if (!response.ok) {
     throw new Error(`Rate request failed with status ${response.status}`);
   }
-  return response.json() as Promise<unknown>;
+  return { response, data: await response.json() };
+}
+
+async function downloadJSON(url: string): Promise<unknown> {
+  return (await fetchJSON(url)).data;
+}
+
+/** Number of coins one refresh aims to collect. */
+const CRYPTO_PAGE_TARGET = 1000;
+/** Upper bound on requests per refresh, whatever page size the provider uses. */
+const CRYPTO_MAX_PAGES = 10;
+
+/**
+ * CoinGecko may clamp `per_page` (observed: 100 whatever is requested) and then
+ * ignore `page` for that request, so the first response decides how the rest is
+ * fetched: its `per-page` header carries the effective page size. A failure on
+ * any page rejects the whole download, so a partial list never replaces a good
+ * saved snapshot.
+ */
+async function downloadCryptoMarkets(): Promise<unknown> {
+  const first = await fetchJSON(CRYPTO_RATES_URL);
+  if (!Array.isArray(first.data)) return first.data;
+
+  const rows: unknown[] = [...first.data];
+  const headerPageSize = Number(first.response.headers.get("per-page"));
+  const pageSize =
+    Number.isInteger(headerPageSize) && headerPageSize > 0 ? headerPageSize : 0;
+  // Without a page size there is no safe way to request the next page; a page
+  // shorter than the page size was already the last one.
+  if (pageSize === 0 || rows.length < pageSize) return rows;
+
+  const pageCount = Math.min(
+    Math.ceil(CRYPTO_PAGE_TARGET / pageSize),
+    CRYPTO_MAX_PAGES,
+  );
+  for (
+    let page = 2;
+    page <= pageCount && rows.length < CRYPTO_PAGE_TARGET;
+    page++
+  ) {
+    const url = new URL(CRYPTO_RATES_URL);
+    url.searchParams.set("per_page", String(pageSize));
+    url.searchParams.set("page", String(page));
+    const data = await downloadJSON(url.toString());
+    if (!Array.isArray(data)) {
+      throw new Error("Crypto markets response is invalid");
+    }
+    rows.push(...data);
+    if (data.length < pageSize) break;
+  }
+  return rows.slice(0, CRYPTO_PAGE_TARGET);
 }
 
 export async function fetchFiatSnapshot(): Promise<FiatRatesSnapshot> {
@@ -230,7 +282,7 @@ export async function fetchFiatSnapshot(): Promise<FiatRatesSnapshot> {
 
 export async function fetchCryptoSnapshot(): Promise<CryptoRatesSnapshot> {
   const snapshot = cryptoSnapshotFromPayload(
-    await downloadJSON(CRYPTO_RATES_URL),
+    await downloadCryptoMarkets(),
     Date.now(),
   );
   if (!snapshot) throw new Error("Crypto markets response is invalid");
