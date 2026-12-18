@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import CurrencyItem from "@/components/CurrencyItem";
+import { setLanguage } from "@/i18n/translations";
 
 const locale = navigator.language || "ru-RU";
 const expectedFor = (value: number) =>
@@ -72,5 +73,23 @@ describe("CurrencyItem display formatting", () => {
     const { input } = renderItem(0.0123);
 
     expect(input).toHaveValue(expectedFor(0.01));
+  });
+
+  it("formats amounts in the in-app language rather than the browser language", async () => {
+    setLanguage("de");
+    try {
+      const { input, user } = renderItem(1234.5);
+
+      expect(input).toHaveValue("1.234,5");
+
+      await user.click(input);
+      await user.clear(input);
+      await user.type(input, "001234,5");
+      await user.tab();
+
+      expect(input).toHaveValue("1.234,5");
+    } finally {
+      setLanguage("en");
+    }
   });
 });

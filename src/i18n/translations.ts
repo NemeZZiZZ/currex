@@ -42,6 +42,8 @@ export interface Translations {
   aboutTagline: string;
   aboutBody: string;
   sourceCode: string;
+  /** Document (tab) title; every locale keeps the app name first. */
+  appTitle: string;
 }
 
 const en: Translations = {
@@ -88,6 +90,7 @@ const en: Translations = {
   aboutTagline: "A free currency calculator",
   aboutBody: "I built it for my own needs when I got tired of seeing ads in every other converter.",
   sourceCode: "Source code",
+  appTitle: "currex – Multi-currency Calculator",
 };
 
 const ru: Translations = {
@@ -121,7 +124,7 @@ const ru: Translations = {
   newVersionAvailable: "Доступна новая версия",
   checkForUpdates: "Проверить обновления",
   checkingForUpdates: "Проверка обновлений…",
-  appUpToDate: "Приложение обновлено",
+  appUpToDate: "Установлена последняя версия",
   appUpdateCheckFailed: "Не удалось проверить обновления",
   installUpdate: "Установить обновление и перезапустить",
   readyOffline: "Приложение готово к работе офлайн",
@@ -134,6 +137,7 @@ const ru: Translations = {
   aboutTagline: "Свободный калькулятор валют",
   aboutBody: "Я сделал его для своих нужд, когда устал видеть рекламу в каждом другом конвертере.",
   sourceCode: "Исходный код",
+  appTitle: "currex — мультивалютный калькулятор",
 };
 
 const zh: Translations = {
@@ -180,6 +184,7 @@ const zh: Translations = {
   aboutTagline: "一个免费的货币计算器",
   aboutBody: "我因为厌倦了其他每个转换器里的广告，为了自己的需求而制作了它。",
   sourceCode: "源代码",
+  appTitle: "currex — 多币种计算器",
 };
 
 const hi: Translations = {
@@ -226,6 +231,7 @@ const hi: Translations = {
   aboutTagline: "एक मुफ़्त मुद्रा कैलकुलेटर",
   aboutBody: "मैंने इसे अपनी ज़रूरतों के लिए बनाया जब मुझे हर दूसरे कन्वर्टर में विज्ञापन देखने से थक गया था।",
   sourceCode: "सोर्स कोड",
+  appTitle: "currex — मल्टी-करेंसी कैलकुलेटर",
 };
 
 const es: Translations = {
@@ -272,6 +278,7 @@ const es: Translations = {
   aboutTagline: "Una calculadora de monedas gratuita",
   aboutBody: "La creé para mis propias necesidades cuando me cansé de ver anuncios en todos los demás conversores.",
   sourceCode: "Código fuente",
+  appTitle: "currex – Calculadora multidivisa",
 };
 
 const fr: Translations = {
@@ -318,6 +325,7 @@ const fr: Translations = {
   aboutTagline: "Un calculateur de devises gratuit",
   aboutBody: "Je l'ai créé pour mes propres besoins quand j'en ai eu marre de voir des pubs dans tous les autres convertisseurs.",
   sourceCode: "Code source",
+  appTitle: "currex – Calculateur multidevise",
 };
 
 const ar: Translations = {
@@ -364,6 +372,7 @@ const ar: Translations = {
   aboutTagline: "حاسبة عملات مجانية",
   aboutBody: "صنعته لاحتياجاتي الخاصة عندما سئمت من رؤية الإعلانات في كل محول آخر.",
   sourceCode: "الكود المصدري",
+  appTitle: "currex — حاسبة عملات متعددة",
 };
 
 const bn: Translations = {
@@ -410,6 +419,7 @@ const bn: Translations = {
   aboutTagline: "একটি বিনামূল্যে মুদ্রা ক্যালকুলেটর",
   aboutBody: "আমি অন্য প্রতিটি কনভার্টারে বিজ্ঞাপন দেখতে ক্লান্ত হয়ে পড়েছিলাম তখন আমি এটি আমার নিজের প্রয়োজনে তৈরি করেছিলাম।",
   sourceCode: "সোর্স কোড",
+  appTitle: "currex — মাল্টি-কারেন্সি ক্যালকুলেটর",
 };
 
 const pt: Translations = {
@@ -456,6 +466,7 @@ const pt: Translations = {
   aboutTagline: "Una calculadora de monedas gratuita",
   aboutBody: "La creé para mis propias necesidades cuando me cansé de ver anuncios en todos los demás conversores.",
   sourceCode: "Código-fonte",
+  appTitle: "currex – Calculadora multimoeda",
 };
 
 const ja: Translations = {
@@ -502,6 +513,7 @@ const ja: Translations = {
   aboutTagline: "無料の通貨計算機",
   aboutBody: "他のどのコンバーターにも広告が表示されるのに疲れて、自分のために作りました。",
   sourceCode: "ソースコード",
+  appTitle: "currex — マルチ通貨電卓",
 };
 
 const de: Translations = {
@@ -548,6 +560,7 @@ const de: Translations = {
   aboutTagline: "Ein kostenloser Währungsrechner",
   aboutBody: "Ich habe es für meine eigenen Bedürfnisse gebaut, als ich es satt hatte, in jedem anderen Konverter Werbung zu sehen.",
   sourceCode: "Quellcode",
+  appTitle: "currex – Mehrwährungsrechner",
 };
 
 const ko: Translations = {
@@ -594,6 +607,7 @@ const ko: Translations = {
   aboutTagline: "무료 통화 계산기",
   aboutBody: "다른 모든 변환기에서 광고를 보는 것에 지쳐서 내 필요를 위해 만들었습니다.",
   sourceCode: "소스 코드",
+  appTitle: "currex — 다중 통화 계산기",
 };
 
 const tr: Translations = {
@@ -640,6 +654,7 @@ const tr: Translations = {
   aboutTagline: "Ücretsiz bir döviz hesaplayıcısı",
   aboutBody: "Diğer tüm dönüştürücülerde reklam görmekten bıktığımda kendi ihtiyaçlarım için yaptım.",
   sourceCode: "Kaynak kodu",
+  appTitle: "currex – Çoklu Para Birimi Hesaplayıcısı",
 };
 
 const it: Translations = {
@@ -686,6 +701,7 @@ const it: Translations = {
   aboutTagline: "Un calcolatore di valute gratuito",
   aboutBody: "L'ho creato per le mie esigenze quando mi sono stancato di vedere pubblicità in ogni altro convertitore.",
   sourceCode: "Codice sorgente",
+  appTitle: "currex – Calcolatore multivaluta",
 };
 
 const id: Translations = {
@@ -732,6 +748,7 @@ const id: Translations = {
   aboutTagline: "Kalkulator mata uang gratis",
   aboutBody: "Saya membuatnya untuk kebutuhan saya sendiri ketika saya lelah melihat iklan di setiap konverter lain.",
   sourceCode: "Kode sumber",
+  appTitle: "currex – Kalkulator Mata Uang Ganda",
 };
 
 export const translations: Record<string, Translations> = {
@@ -772,6 +789,7 @@ const RTL_LANGUAGES = new Set(["ar", "he", "fa", "ur"]);
 function applyDocumentLanguage(code: string): void {
   document.documentElement.lang = code;
   document.documentElement.dir = RTL_LANGUAGES.has(code) ? "rtl" : "ltr";
+  document.title = translations[code]?.appTitle ?? en.appTitle;
 }
 
 let currentLang = getInitialLanguage();
@@ -799,7 +817,7 @@ export function subscribeLanguage(listener: () => void): () => void {
   return () => languageListeners.delete(listener);
 }
 
-/** Switches the UI language, updates <html lang/dir>, and persists the choice. */
+/** Switches the UI language, updates <html lang/dir> and the document title, and persists the choice. */
 export function setLanguage(code: string): void {
   if (!translations[code]) return;
   currentLang = code;

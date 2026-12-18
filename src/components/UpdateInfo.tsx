@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n/translations";
 import { IconRefresh, IconLoader, IconAlertCircle } from "@tabler/icons-react";
+import { useLanguage } from "@/hooks/useLanguage";
 
 interface UpdateInfoProps {
   className?: string;
@@ -17,6 +18,8 @@ export default function UpdateInfo({
   onRefresh,
   className,
 }: UpdateInfoProps) {
+  const locale = useLanguage();
+
   const formatUpdateTime = () => {
     if (!lastUpdate) return t().loadingRates;
 
@@ -26,7 +29,7 @@ export default function UpdateInfo({
     if (diff < 60) return t().updatedJustNow;
     if (diff < 3600) return t().updatedMinAgo(Math.floor(diff / 60));
     if (diff < 86400) return t().updatedHoursAgo(Math.floor(diff / 3600));
-    return lastUpdate.toLocaleString(navigator.language || "ru-RU");
+    return lastUpdate.toLocaleString(locale);
   };
 
   return (

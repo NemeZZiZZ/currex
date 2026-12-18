@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AvailableCurrency } from "@/hooks/useCurrencyApp";
 import { IconChevronDown } from "@tabler/icons-react";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/hooks/useLanguage";
 
 interface CurrencyItemProps {
   code: string;
@@ -12,9 +13,8 @@ interface CurrencyItemProps {
 }
 
 /** Formats a converted amount for display; empty when there is nothing to show. */
-function formatValue(value: number): string {
+function formatValue(value: number, locale: string): string {
   if (!(value > 0)) return "";
-  const locale = navigator.language || "ru-RU";
   // Amounts below one cent (typical for crypto) would round to "0" with two
   // fraction digits; keep their leading digits instead.
   if (value < 0.01) {
@@ -37,14 +37,15 @@ export default function CurrencyItem({
   const name = info?.name ?? code;
   const inputRef = useRef<HTMLInputElement>(null);
   const [displayValue, setDisplayValue] = useState("");
+  const locale = useLanguage();
 
   useEffect(() => {
     // Don't overwrite the field the user is editing — formatting (thousand
     // separators) would break input and jump the cursor.
     if (document.activeElement === inputRef.current) return;
 
-    setDisplayValue(formatValue(value));
-  }, [value]);
+    setDisplayValue(formatValue(value, locale));
+  }, [value, locale]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setDisplayValue(e.target.value);
@@ -58,7 +59,7 @@ export default function CurrencyItem({
   // The user types raw text ("00100,5"); once editing ends, show the same
   // formatted value the effect would have produced for the parsed number.
   const handleBlur = () => {
-    setDisplayValue(formatValue(value));
+    setDisplayValue(formatValue(value, locale));
   };
 
   const renderIcon = () => {

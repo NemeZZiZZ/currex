@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import UpdateInfo from "@/components/UpdateInfo";
 import {
   getCurrentLanguage,
+  setLanguage,
   translations,
   type Translations,
 } from "@/i18n/translations";
@@ -47,5 +48,17 @@ describe("UpdateInfo rate status", () => {
     render(<UpdateInfo lastUpdate={lastUpdate} onRefresh={vi.fn()} />);
 
     expect(refreshButton()).toHaveTextContent(t().updatedJustNow);
+  });
+
+  it("formats an old update time in the in-app language", () => {
+    const lastUpdate = new Date(Date.now() - 30 * 60 * 60 * 1000);
+    setLanguage("de");
+    try {
+      render(<UpdateInfo lastUpdate={lastUpdate} onRefresh={vi.fn()} />);
+
+      expect(refreshButton()).toHaveTextContent(lastUpdate.toLocaleString("de"));
+    } finally {
+      setLanguage("en");
+    }
   });
 });
