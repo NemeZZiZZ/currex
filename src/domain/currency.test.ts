@@ -90,4 +90,16 @@ describe("convert", () => {
       expect(convert(100, "USD", "BTC", { USD: 1 }, { BTC: crypto(price) })).toBeNull();
     },
   );
+
+  it("prefers the fiat rate when a coin shares the currency code", () => {
+    const rates = { USD: 1, MNT: 3400 };
+    const coins = { MNT: crypto(0.2) };
+
+    expect(convert(100, "MNT", "USD", rates, coins)).toBeCloseTo(100 / 3400, 12);
+    expect(convert(1, "USD", "MNT", rates, coins)).toBe(3400);
+  });
+
+  it("falls back to the coin only when the fiat rate is missing", () => {
+    expect(convert(1, "MNT", "USD", { USD: 1 }, { MNT: crypto(0.2) })).toBe(0.2);
+  });
 });

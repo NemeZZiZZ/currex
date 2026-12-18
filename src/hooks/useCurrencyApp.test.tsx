@@ -448,4 +448,28 @@ describe("useCurrencyApp offline rates", () => {
     expect(loadFiatSnapshot()?.rates.EUR).toBe(0.8);
     expect(loadCryptoSnapshot()?.coins.BTC?.price).toBe(100_000);
   });
+
+  it("keeps the fiat currency when a coin shares its code", async () => {
+    const coinImage = "https://example.com/mnt.png";
+    seedRates({
+      fiat: fiatSnapshot({ USD: 1, EUR: 0.9, MNT: 3400 }),
+      crypto: {
+        version: 1,
+        coins: {
+          MNT: { id: "mantle", name: "Mantle", image: coinImage, price: 0.2 },
+        },
+        fetchedAt: 1,
+      },
+      selected: ["USD", "EUR", "BTC", "MNT"],
+    });
+    vi.stubGlobal("fetch", mockFailure());
+
+    const { result } = renderHook(() => useCurrencyApp());
+
+    expect(result.current.currentValues.MNT).toBe(340_000);
+    expect(result.current.availableCurrencies.MNT).toMatchObject({ isCrypto: false });
+    expect(result.current.availableCurrencies.MNT?.icon).not.toBe(coinImage);
+    await waitFor(() => expect(result.current.hasError).toBe(true));
+    expect(result.current.currentValues.MNT).toBe(340_000);
+  });
 });

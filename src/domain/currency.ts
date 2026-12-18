@@ -60,10 +60,13 @@ export function convert(
     cryptoList,
     toCurrency,
   );
-  const fromCrypto = hasFromCrypto ? cryptoList[fromCurrency] : undefined;
-  const toCrypto = hasToCrypto ? cryptoList[toCurrency] : undefined;
   const fromRate = exchangeRates[fromCurrency];
   const toRate = exchangeRates[toCurrency];
+  // A coin whose symbol equals a fiat code (e.g. MNT: Mantle vs the Mongolian
+  // tugrik) must not shadow the fiat currency; the coin is only a fallback.
+  const fromCrypto =
+    !isValidRate(fromRate) && hasFromCrypto ? cryptoList[fromCurrency] : undefined;
+  const toCrypto = !isValidRate(toRate) && hasToCrypto ? cryptoList[toCurrency] : undefined;
 
   let amountInUsd: number;
   if (fromCrypto) {

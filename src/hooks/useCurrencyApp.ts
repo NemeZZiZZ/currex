@@ -241,6 +241,9 @@ export default function useCurrencyApp(): CurrencyAppState {
       };
     });
     Object.entries(cryptoSnapshot?.coins ?? {}).forEach(([code, crypto]) => {
+      // A coin whose symbol equals a fiat code (e.g. MNT) stays behind the fiat
+      // currency, mirroring `convert`.
+      if (available[code]) return;
       available[code] = {
         icon: crypto.image || "◈",
         name: crypto.name,
