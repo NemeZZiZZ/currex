@@ -47,7 +47,7 @@ export default function UpdateInfo({
       ) : (
         <IconRefresh className="size-3.5" />
       )}
-      <span>{hasError ? t().loadingRates : formatUpdateTime()}</span>
+      <span>{hasError ? t().ratesUpdateFailed : formatUpdateTime()}</span>
     </button>
   );
 }

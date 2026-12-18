@@ -11,6 +11,15 @@ interface CurrencyItemProps {
   onCurrencyClick: () => void;
 }
 
+/** Formats a converted amount for display; empty when there is nothing to show. */
+function formatValue(value: number): string {
+  if (!(value > 0)) return "";
+  return value.toLocaleString(navigator.language || "ru-RU", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
+}
+
 export default function CurrencyItem({
   code,
   value,
@@ -28,16 +37,7 @@ export default function CurrencyItem({
     // separators) would break input and jump the cursor.
     if (document.activeElement === inputRef.current) return;
 
-    if (value > 0) {
-      setDisplayValue(
-        value.toLocaleString(navigator.language || "ru-RU", {
-          minimumFractionDigits: 0,
-          maximumFractionDigits: 2,
-        }),
-      );
-    } else {
-      setDisplayValue("");
-    }
+    setDisplayValue(formatValue(value));
   }, [value]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -47,6 +47,12 @@ export default function CurrencyItem({
 
   const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
     e.target.select();
+  };
+
+  // The user types raw text ("00100,5"); once editing ends, show the same
+  // formatted value the effect would have produced for the parsed number.
+  const handleBlur = () => {
+    setDisplayValue(formatValue(value));
   };
 
   const renderIcon = () => {
@@ -92,6 +98,7 @@ export default function CurrencyItem({
           value={displayValue}
           onChange={handleInputChange}
           onFocus={handleFocus}
+          onBlur={handleBlur}
           placeholder="0"
           aria-label={name}
         />

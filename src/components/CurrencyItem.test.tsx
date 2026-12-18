@@ -1,0 +1,61 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import CurrencyItem from "@/components/CurrencyItem";
+
+const locale = navigator.language || "ru-RU";
+const expected = (100.5).toLocaleString(locale, {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
+
+function renderItem(value = 100.5) {
+  const onInput = vi.fn();
+  const user = userEvent.setup();
+  const view = render(
+    <CurrencyItem
+      code="USD"
+      value={value}
+      onInput={onInput}
+      onCurrencyClick={vi.fn()}
+    />,
+  );
+  const input = screen.getByRole("textbox", { name: "USD" });
+  return { ...view, input, onInput, user };
+}
+
+describe("CurrencyItem display formatting", () => {
+  it("replaces raw editing text with the locale-formatted value on blur", async () => {
+    const { input, onInput, user } = renderItem();
+
+    await user.click(input);
+    await user.clear(input);
+    await user.type(input, "00100,5");
+
+    expect(input).toHaveValue("00100,5");
+    expect(onInput).toHaveBeenLastCalledWith("00100,5");
+
+    await user.tab();
+
+    expect(input).toHaveValue(expected);
+  });
+
+  it("does not overwrite a focused field when the numeric value changes", async () => {
+    const { input, user, rerender } = renderItem();
+    const onInput = vi.fn();
+
+    await user.click(input);
+    await user.clear(input);
+    await user.type(input, "12,");
+    rerender(
+      <CurrencyItem
+        code="USD"
+        value={200}
+        onInput={onInput}
+        onCurrencyClick={vi.fn()}
+      />,
+    );
+
+    expect(input).toHaveValue("12,");
+  });
+});
