@@ -33,25 +33,45 @@ import {
   IconSun,
   IconMoon,
   IconBrandGithub,
+  IconDownload,
 } from "@tabler/icons-react";
 import { t, setLanguage } from "@/i18n/translations";
 import { LANGUAGE_LABELS } from "@/i18n/languages";
 import { useLanguage } from "@/hooks/useLanguage";
+import type { PWAUpdateController } from "@/hooks/usePWAUpdates";
 
 interface SettingsFabProps {
   theme: Theme;
   onThemeChange: (theme: Theme) => void;
   onReset: () => void;
+  updates: PWAUpdateController;
+}
+
+/** Menu label for the application-update action, by update state. */
+function updateLabel(updates: PWAUpdateController): string {
+  if (updates.needRefresh) return t().installUpdate;
+  switch (updates.checkStatus) {
+    case "checking":
+      return t().checkingForUpdates;
+    case "up-to-date":
+      return t().appUpToDate;
+    case "error":
+      return t().appUpdateCheckFailed;
+    default:
+      return t().checkForUpdates;
+  }
 }
 
 export default function SettingsFab({
   theme,
   onThemeChange,
   onReset,
+  updates,
 }: SettingsFabProps) {
   const currentLang = useLanguage();
   const [resetOpen, setResetOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const checking = updates.checkStatus === "checking";
 
   return (
     <>
@@ -128,6 +148,26 @@ export default function SettingsFab({
           </DropdownMenuItem>
 
           <DropdownMenuSeparator />
+
+          {/* Application updates: check for a new version, or install a waiting one */}
+          <DropdownMenuItem
+            closeOnClick={false}
+            disabled={checking}
+            onClick={() => {
+              void (updates.needRefresh
+                ? updates.installUpdate()
+                : updates.checkForUpdates());
+            }}
+          >
+            {updates.needRefresh ? (
+              <IconDownload className="size-4" />
+            ) : (
+              <IconRefresh
+                className={`size-4 ${checking ? "animate-spin" : ""}`}
+              />
+            )}
+            {updateLabel(updates)}
+          </DropdownMenuItem>
 
           <DropdownMenuItem onClick={() => setAboutOpen(true)}>
             <IconInfoCircle className="size-4" />

@@ -8,6 +8,7 @@ import CurrencyModal from "@/components/CurrencyModal";
 import UpdateInfo from "@/components/UpdateInfo";
 import SettingsFab from "@/components/SettingsFab";
 import PWAUpdatePrompt from "@/components/PWAUpdatePrompt";
+import { usePWAUpdates } from "@/hooks/usePWAUpdates";
 import { Button } from "@/components/ui/button";
 import { IconPlus, IconLoader } from "@tabler/icons-react";
 import { t } from "@/i18n/translations";
@@ -18,6 +19,7 @@ function App() {
   // Re-render (and re-run useCurrencyApp) whenever the UI language changes.
   useLanguage();
   useVisualViewport();
+  const updates = usePWAUpdates();
 
   const {
     selectedCurrencies,
@@ -116,6 +118,7 @@ function App() {
         theme={theme}
         onThemeChange={setTheme}
         onReset={resetCurrencies}
+        updates={updates}
       />
       <Button
         size="icon-lg"
@@ -144,7 +147,7 @@ function App() {
         isReplacing={replacingIndex !== null}
       />
 
-      <PWAUpdatePrompt />
+      <PWAUpdatePrompt updates={updates} />
     </>
   );
 }
