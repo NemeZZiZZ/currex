@@ -56,6 +56,22 @@ export default defineConfig({
   build: {
     target: "es2020",
     sourcemap: false,
+    // Long-lived dependencies get their own chunks, so an app release only
+    // invalidates the code that actually changed.
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: "react",
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+            },
+            { name: "ui", test: /node_modules[\\/]@base-ui[\\/]/ },
+            { name: "icons", test: /node_modules[\\/]@tabler[\\/]/ },
+          ],
+        },
+      },
+    },
   },
   test: {
     environment: "jsdom",
