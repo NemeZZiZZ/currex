@@ -14,7 +14,13 @@ interface CurrencyItemProps {
 /** Formats a converted amount for display; empty when there is nothing to show. */
 function formatValue(value: number): string {
   if (!(value > 0)) return "";
-  return value.toLocaleString(navigator.language || "ru-RU", {
+  const locale = navigator.language || "ru-RU";
+  // Amounts below one cent (typical for crypto) would round to "0" with two
+  // fraction digits; keep their leading digits instead.
+  if (value < 0.01) {
+    return value.toLocaleString(locale, { maximumSignificantDigits: 3 });
+  }
+  return value.toLocaleString(locale, {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   });

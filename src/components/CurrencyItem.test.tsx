@@ -4,10 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 import CurrencyItem from "@/components/CurrencyItem";
 
 const locale = navigator.language || "ru-RU";
-const expected = (100.5).toLocaleString(locale, {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
+const expectedFor = (value: number) =>
+  value.toLocaleString(locale, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
+const expected = expectedFor(100.5);
 
 function renderItem(value = 100.5) {
   const onInput = vi.fn();
@@ -57,5 +59,18 @@ describe("CurrencyItem display formatting", () => {
     );
 
     expect(input).toHaveValue("12,");
+  });
+
+  it("shows small crypto amounts instead of rounding them to zero", () => {
+    const { input } = renderItem(0.002);
+
+    expect(input).toHaveValue("0.002");
+    expect(input).toHaveValue((0.002).toLocaleString(locale, { maximumSignificantDigits: 3 }));
+  });
+
+  it("keeps two-decimal precision from one cent upward", () => {
+    const { input } = renderItem(0.0123);
+
+    expect(input).toHaveValue(expectedFor(0.01));
   });
 });
