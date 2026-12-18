@@ -40,36 +40,6 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff,woff2}"],
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/api\.exchangerate-api\.com\/.*/i,
-            handler: "CacheFirst",
-            options: {
-              cacheName: "exchange-rates-cache",
-              expiration: {
-                maxEntries: 10,
-                maxAgeSeconds: 60 * 60,
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
-          },
-          {
-            urlPattern: /^https:\/\/api\.coingecko\.com\/.*/i,
-            handler: "CacheFirst",
-            options: {
-              cacheName: "crypto-cache",
-              expiration: {
-                maxEntries: 10,
-                maxAgeSeconds: 60 * 60,
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
-          },
-        ],
       },
     }),
   ],

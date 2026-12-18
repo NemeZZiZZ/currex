@@ -1,0 +1,368 @@
+import { StrictMode, type ReactNode } from "react";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import useCurrencyApp, {
+  type CurrencyAppState,
+} from "@/hooks/useCurrencyApp";
+import {
+  loadCryptoSnapshot,
+  loadFiatSnapshot,
+} from "@/services/rateRepository";
+import type { CryptoRatesSnapshot } from "@/services/rateRepository";
+
+const fiatSnapshot = (rates: Record<string, number>, fetchedAt = 1) => ({
+  version: 1 as const,
+  base: "USD" as const,
+  rates,
+  fetchedAt,
+});
+
+const cryptoSnapshot = (
+  price = 50_000,
+  fetchedAt = 1,
+): CryptoRatesSnapshot => ({
+  version: 1,
+  coins: {
+    BTC: {
+      id: "bitcoin",
+      name: "Bitcoin",
+      image: "https://example.com/btc.png",
+      price,
+    },
+  },
+  fetchedAt,
+});
+
+const cryptoPayload = (price = 50_000) => [
+  {
+    id: "bitcoin",
+    symbol: "btc",
+    name: "Bitcoin",
+    image: "https://example.com/btc.png",
+    current_price: price,
+  },
+];
+
+function seedRates(options?: {
+  fiat?: ReturnType<typeof fiatSnapshot>;
+  crypto?: CryptoRatesSnapshot;
+  selected?: string[];
+  anchor?: { code: string; value: number };
+}) {
+  localStorage.setItem(
+    "fiatRates:v1",
+    JSON.stringify(options?.fiat ?? fiatSnapshot({ USD: 1, EUR: 0.9 })),
+  );
+  localStorage.setItem(
+    "cryptoRates:v1",
+    JSON.stringify(options?.crypto ?? cryptoSnapshot()),
+  );
+  localStorage.setItem(
+    "selectedCurrencies",
+    JSON.stringify(options?.selected ?? ["USD", "EUR", "BTC"]),
+  );
+  localStorage.setItem(
+    "conversionInput:v1",
+    JSON.stringify({
+      version: 1,
+      code: options?.anchor?.code ?? "USD",
+      value: options?.anchor?.value ?? 100,
+    }),
+  );
+}
+
+function mockSuccess(price = 50_000, eur = 0.9) {
+  return vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    return {
+      ok: true,
+      json: async () =>
+        url.includes("exchangerate-api")
+          ? { rates: { USD: 1, EUR: eur } }
+          : cryptoPayload(price),
+    };
+  });
+}
+
+function mockFailure() {
+  return vi.fn(async () => {
+    throw new Error("offline");
+  });
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise;
+  });
+  return { promise, resolve };
+}
+
+async function flushAsyncWork() {
+  await act(async () => {
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
+  });
+}
+
+function expectOfflineValues(result: { current: CurrencyAppState }) {
+  expect(result.current.currentValues).toEqual({
+    USD: 100,
+    EUR: 90,
+    BTC: 0.002,
+  });
+}
+
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <StrictMode>{children}</StrictMode>
+);
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("useCurrencyApp offline rates", () => {
+  it("restores stale snapshots and keeps them after both requests fail", async () => {
+    seedRates();
+    const fetchMock = mockFailure();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { result } = renderHook(() => useCurrencyApp());
+    expectOfflineValues(result);
+    expect(result.current.lastUpdate).toEqual(new Date(1));
+
+    await waitFor(() => expect(result.current.hasError).toBe(true));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expectOfflineValues(result);
+    expect(loadFiatSnapshot()?.rates.EUR).toBe(0.9);
+    expect(loadCryptoSnapshot()?.coins.BTC?.price).toBe(50_000);
+    expect(localStorage.getItem("currentValues")).toBeNull();
+  });
+
+  it("recalculates an anchor saved before rates become available", async () => {
+    localStorage.setItem(
+      "selectedCurrencies",
+      JSON.stringify(["USD", "EUR", "BTC"]),
+    );
+    const fiat = deferred<{ rates: Record<string, number> }>();
+    const crypto = deferred<ReturnType<typeof cryptoPayload>>();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => ({
+      ok: true,
+      json: async () =>
+        String(input).includes("exchangerate-api")
+          ? fiat.promise
+          : crypto.promise,
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { result } = renderHook(() => useCurrencyApp());
+    act(() => result.current.handleInput("USD", "100"));
+
+    expect(result.current.currentValues).toEqual({ USD: 100 });
+    expect(localStorage.getItem("currentValues")).toBeNull();
+
+    fiat.resolve({ rates: { USD: 1, EUR: 0.9 } });
+    crypto.resolve(cryptoPayload());
+
+    await waitFor(() => expectOfflineValues(result));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(loadFiatSnapshot()?.rates.EUR).toBe(0.9);
+  });
+
+  it("reuses fresh snapshots automatically but forces both on manual refresh", async () => {
+    const now = Date.now();
+    seedRates({
+      fiat: fiatSnapshot({ USD: 1, EUR: 0.9 }, now),
+      crypto: cryptoSnapshot(50_000, now),
+    });
+    const fetchMock = mockSuccess(60_000, 0.8);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { result } = renderHook(() => useCurrencyApp());
+    await flushAsyncWork();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expectOfflineValues(result);
+
+    await act(async () => {
+      await result.current.refreshRates();
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.current.currentValues.EUR).toBe(80);
+    expect(result.current.currentValues.BTC).toBeCloseTo(100 / 60_000);
+    expect(loadFiatSnapshot()?.rates.EUR).toBe(0.8);
+    expect(loadCryptoSnapshot()?.coins.BTC?.price).toBe(60_000);
+  });
+
+  it("commits fiat success independently while preserving failed crypto", async () => {
+    seedRates();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("exchangerate-api")) {
+        return { ok: true, json: async () => ({ rates: { USD: 1, EUR: 0.8 } }) };
+      }
+      throw new Error("crypto offline");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { result } = renderHook(() => useCurrencyApp());
+
+    await waitFor(() => expect(result.current.hasError).toBe(true));
+    expect(result.current.currentValues.EUR).toBe(80);
+    expect(result.current.currentValues.BTC).toBe(0.002);
+    expect(loadFiatSnapshot()?.rates.EUR).toBe(0.8);
+    expect(loadCryptoSnapshot()?.coins.BTC?.price).toBe(50_000);
+  });
+
+  it("migrates downloaded Workbox data with no fabricated update time", async () => {
+    localStorage.setItem(
+      "selectedCurrencies",
+      JSON.stringify(["USD", "EUR", "BTC"]),
+    );
+    localStorage.setItem(
+      "conversionInput:v1",
+      JSON.stringify({ version: 1, code: "USD", value: 100 }),
+    );
+    const cache = {
+      match: vi.fn(async (url: string) => ({
+        status: 200,
+        headers: { get: () => null },
+        clone: () => ({
+          json: async () =>
+            url.includes("exchangerate-api")
+              ? { rates: { USD: 1, EUR: 0.9 } }
+              : cryptoPayload(),
+        }),
+      })),
+    };
+    vi.stubGlobal("caches", { open: async () => cache });
+    const fetchMock = mockFailure();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { result } = renderHook(() => useCurrencyApp());
+
+    await waitFor(() => expectOfflineValues(result));
+    expect(result.current.lastUpdate).toBeNull();
+    expect(loadFiatSnapshot()?.fetchedAt).toBe(0);
+    expect(loadCryptoSnapshot()?.fetchedAt).toBe(0);
+    await waitFor(() => expect(result.current.hasError).toBe(true));
+  });
+
+  it("migrates the first finite non-zero legacy value as the anchor", async () => {
+    seedRates({
+      selected: ["USD", "EUR"],
+      fiat: fiatSnapshot({ USD: 1, EUR: 0.9 }),
+    });
+    localStorage.removeItem("conversionInput:v1");
+    localStorage.removeItem("cryptoRates:v1");
+    localStorage.setItem(
+      "currentValues",
+      JSON.stringify({ USD: 0, EUR: 50, BTC: 999 }),
+    );
+    vi.stubGlobal("fetch", mockFailure());
+
+    const { result } = renderHook(() => useCurrencyApp());
+
+    expect(result.current.currentValues).toEqual({
+      USD: 50 / 0.9,
+      EUR: 50,
+    });
+    expect(localStorage.getItem("conversionInput:v1")).toBeNull();
+  });
+
+  it("uses finite zero or the first selected row when legacy values have no amount", async () => {
+    seedRates({ selected: ["USD", "EUR"] });
+    localStorage.removeItem("conversionInput:v1");
+    localStorage.setItem(
+      "currentValues",
+      JSON.stringify({ USD: 0, EUR: "invalid" }),
+    );
+    vi.stubGlobal("fetch", mockFailure());
+
+    const first = renderHook(() => useCurrencyApp());
+    expect(first.result.current.currentValues).toEqual({ USD: 0, EUR: 0 });
+
+    first.unmount();
+    localStorage.setItem(
+      "currentValues",
+      JSON.stringify({ USD: "invalid", EUR: "invalid" }),
+    );
+    const second = renderHook(() => useCurrencyApp());
+    expect(second.result.current.currentValues).toEqual({ USD: 0, EUR: 0 });
+  });
+
+  it("keeps the anchor through add, replace, remove, and reorder", async () => {
+    seedRates({
+      fiat: fiatSnapshot({ USD: 1, EUR: 0.9, GBP: 0.8, CHF: 0.9 }),
+    });
+    vi.stubGlobal("fetch", mockFailure());
+    const { result } = renderHook(() => useCurrencyApp());
+    await waitFor(() => expect(result.current.hasError).toBe(true));
+
+    act(() => result.current.removeCurrency(0));
+    expect(result.current.currentValues).toEqual({ EUR: 90, BTC: 0.002 });
+
+    act(() => result.current.replaceCurrency(0, "USD"));
+    expect(result.current.currentValues).toEqual({
+      USD: 100,
+      BTC: 0.002,
+    });
+
+    act(() => result.current.addCurrency("GBP"));
+    expect(result.current.currentValues.GBP).toBe(80);
+
+    act(() => result.current.reorderCurrency(0, 1));
+    expect(result.current.selectedCurrencies).toEqual(["BTC", "USD", "GBP"]);
+    expect(result.current.currentValues).toEqual({
+      USD: 100,
+      BTC: 0.002,
+      GBP: 80,
+    });
+    expect(localStorage.getItem("conversionInput:v1")).toBe(
+      JSON.stringify({ version: 1, code: "USD", value: 100 }),
+    );
+  });
+
+  it("writes selected currencies once per action in StrictMode", async () => {
+    seedRates();
+    vi.stubGlobal("fetch", mockFailure());
+    const { result } = renderHook(() => useCurrencyApp(), { wrapper });
+    await waitFor(() => expect(result.current.hasError).toBe(true));
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+
+    act(() => result.current.addCurrency("GBP"));
+    expect(
+      setItem.mock.calls.filter(([key]) => key === "selectedCurrencies"),
+    ).toHaveLength(1);
+
+    setItem.mockClear();
+    act(() => result.current.replaceCurrency(0, "CHF"));
+    expect(
+      setItem.mock.calls.filter(([key]) => key === "selectedCurrencies"),
+    ).toHaveLength(1);
+
+    setItem.mockClear();
+    act(() => result.current.removeCurrency(0));
+    expect(
+      setItem.mock.calls.filter(([key]) => key === "selectedCurrencies"),
+    ).toHaveLength(1);
+
+    setItem.mockClear();
+    act(() => result.current.reorderCurrency(0, 1));
+    expect(
+      setItem.mock.calls.filter(([key]) => key === "selectedCurrencies"),
+    ).toHaveLength(1);
+
+    setItem.mockClear();
+    act(() => result.current.resetCurrencies());
+    expect(
+      setItem.mock.calls.filter(([key]) => key === "selectedCurrencies"),
+    ).toHaveLength(1);
+    expect(result.current.currentValues).toEqual({ USD: 0, EUR: 0 });
+    expect(JSON.parse(localStorage.getItem("conversionInput:v1") ?? "null")).toEqual({
+      version: 1,
+      code: "USD",
+      value: 0,
+    });
+  });
+});
